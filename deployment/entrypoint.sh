@@ -1,18 +1,37 @@
+
 #!/bin/sh
 set -e
 
-echo "=== ThulasiConnect Cloud Production Container Startup ==="
+echo "=============================================="
+echo " ThulasiConnect Cloud Production Startup"
+echo "=============================================="
+
 echo "Port: ${PORT:-8000}"
 echo "Environment: ${APP_ENV:-production}"
 
-# Controlled migration invariant:
-# Database migrations are executed separately via Render's preDeployCommand
-# or a controlled release pipeline (`deployment/migrate.sh`), never during web container boot.
+# Step 1: Verify database configuration
+if [ -z "${DATABASE_URL:-}" ]; then
+    echo "ERROR: DATABASE_URL is not configured."
+    exit 1
+fi
 
-# Start FastAPI ASGI server with Uvicorn
-echo "Starting Uvicorn ASGI server with WebSockets & Escalation Scheduler..."
+# Step 2: Run database migrations before starting FastAPI
+echo "Running database migrations..."
+
+if ! sh /app/migrate.sh; then
+    echo "ERROR: Database migrations failed."
+    echo "FastAPI will not start."
+    exit 1
+fi
+
+echo "Database migrations completed successfully."
+
+# Step 3: Start FastAPI
+echo "Starting Uvicorn ASGI server..."
+echo "WebSocket and escalation services will initialize with FastAPI."
+
 exec uvicorn app.main:app \
-  --host 0.0.0.0 \
-  --port "${PORT:-8000}" \
-  --proxy-headers \
-  --forwarded-allow-ips "*"
+    --host 0.0.0.0 \
+    --port "${PORT:-8000}" \
+    --proxy-headers \
+    --forwarded-allow-ips "*"
