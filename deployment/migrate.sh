@@ -13,21 +13,43 @@
 set -e
 
 echo "=== ThulasiConnect Controlled Migration Runner ==="
-echo "Checking database connection and running Alembic migrations..."
 
-# Ensure we are in the backend directory where alembic.ini resides
-cd "$(dirname "$0")/../backend" || cd /app/backend
+if [ -z "${DATABASE_URL:-}" ]; then
+    echo "ERROR: DATABASE_URL is not configured." >&2
+    exit 1
+fi
 
-# Verify current database revision
-echo "Current database revision:"
-alembic current || true
+echo "Locating backend Alembic configuration..."
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [ -f /app/backend/alembic.ini ]; then
+    cd /app/backend
+elif [ -f "$SCRIPT_DIR/../backend/alembic.ini" ]; then
+    cd "$SCRIPT_DIR/../backend"
+else
+    echo "ERROR: Could not locate backend/alembic.ini." >&2
+    exit 1
+fi
 
-# Execute migration to the latest revision
+echo "Checking database connection and current Alembic revision..."
+alembic current
+
 echo "Applying pending migrations (alembic upgrade head)..."
 alembic upgrade head
 
-# Verify post-migration status
-echo "Post-migration revision:"
+echo "Verifying post-migration Alembic revision..."
 alembic current
+
+echo "Verifying required PostgreSQL tables exist..."
+python -c "
+from sqlalchemy import inspect
+from app.core.database import engine
+insp = inspect(engine)
+tables = set(insp.get_table_names())
+required = {'alembic_version', 'permissions', 'roles', 'role_permissions', 'users'}
+missing = sorted(required - tables)
+if missing:
+    raise SystemExit(f'Missing required database tables after migration: {missing}')
+print(f'Verified {len(tables)} PostgreSQL tables including permissions, roles, role_permissions, and users.')
+"
 
 echo "=== Database migrations completed successfully ==="

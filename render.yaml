@@ -1,3 +1,10 @@
+# ==============================================================================
+# ThulasiConnect Render Free Blueprint
+# Note: Render Free web services do not support preDeployCommand or Render Shell.
+# Do NOT override Docker Command in Render Dashboard; deployment/Dockerfile.backend
+# runs deployment/entrypoint.sh -> deployment/migrate.sh (alembic upgrade head)
+# safely and idempotently before Uvicorn starts FastAPI.
+# ==============================================================================
 
 services:
   - type: web
