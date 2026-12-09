@@ -1,10 +1,19 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { apiRequest, getStoredToken, setStoredToken } from '../../services/api';
+import {
+  apiRequest,
+  consumeSessionNotice,
+  getStoredToken,
+  setSessionNotice,
+  setStoredToken,
+  UNAUTHORIZED_EVENT,
+} from '../../services/api';
 import type { LoginResponse, UserSummary } from '../../types/api';
 
 interface AuthContextValue {
   user: UserSummary | null;
   loading: boolean;
+  sessionNotice: string | null;
+  clearSessionNotice: () => void;
   login: (email: string, password: string) => Promise<UserSummary>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -17,6 +26,12 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionNotice, setSessionNoticeState] = useState<string | null>(() => consumeSessionNotice());
+
+  const clearSessionNotice = useCallback(() => {
+    setSessionNotice(null);
+    setSessionNoticeState(null);
+  }, []);
 
   const refreshUser = useCallback(async () => {
     const token = getStoredToken();
@@ -31,6 +46,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       setStoredToken(null);
       setUser(null);
+      const pendingNotice = consumeSessionNotice();
+      setSessionNoticeState(
+        pendingNotice || 'Your session has expired or was invalidated. Please sign in again.',
+      );
     } finally {
       setLoading(false);
     }
@@ -40,16 +59,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void refreshUser();
   }, [refreshUser]);
 
+  useEffect(() => {
+    const handleUnauthorized = (event: Event) => {
+      const detail = (event as CustomEvent<{ message?: string }>).detail;
+      setStoredToken(null);
+      setUser(null);
+      setSessionNoticeState(
+        detail?.message || 'Your session has expired or been signed out. Please sign in again.',
+      );
+    };
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+  }, []);
+
   const login = useCallback(async (email: string, password: string): Promise<UserSummary> => {
     const res = await apiRequest<LoginResponse>('/api/auth/login', {
       method: 'POST',
       body: { email, password },
       skipAuth: true,
     });
+    clearSessionNotice();
     setStoredToken(res.access_token);
     setUser(res.user);
     return res.user;
-  }, []);
+  }, [clearSessionNotice]);
 
   const logout = useCallback(async () => {
     try {
@@ -57,10 +90,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Clear local session regardless
     } finally {
+      clearSessionNotice();
       setStoredToken(null);
       setUser(null);
     }
-  }, []);
+  }, [clearSessionNotice]);
 
   const hasPermission = useCallback(
     (...perms: string[]) => {
@@ -79,8 +113,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ user, loading, login, logout, refreshUser, hasPermission, hasRole }),
-    [user, loading, login, logout, refreshUser, hasPermission, hasRole],
+    () => ({
+      user,
+      loading,
+      sessionNotice,
+      clearSessionNotice,
+      login,
+      logout,
+      refreshUser,
+      hasPermission,
+      hasRole,
+    }),
+    [user, loading, sessionNotice, clearSessionNotice, login, logout, refreshUser, hasPermission, hasRole],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

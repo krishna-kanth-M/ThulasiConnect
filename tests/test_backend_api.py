@@ -54,12 +54,12 @@ def test_authentication_login_invalid_logout_and_reset(client: TestClient) -> No
     assert client.get("/api/auth/me").status_code == 401
 
     # Invalid password rejected
-    bad = client.post("/api/auth/login", json={"email": "admin@thulasipharmacy.local", "password": "WrongPassword123"})
+    bad = client.post("/api/auth/login", json={"email": "owner@thulasipharmacy.local", "password": "WrongPassword123"})
     assert bad.status_code == 401
 
-    # Valid login
-    token, user = _login(client, "admin@thulasipharmacy.local")
-    assert "system_admin" in user["roles"]
+    # Valid login (Owner role under Version 1)
+    token, user = _login(client, "owner@thulasipharmacy.local")
+    assert "owner" in user["roles"]
 
     # Logout revokes token immediately
     out = client.post("/api/auth/logout", headers=_headers(token))
@@ -87,9 +87,17 @@ def test_authentication_login_invalid_logout_and_reset(client: TestClient) -> No
 def test_rbac_hierarchical_isolation_enforced_in_backend(client: TestClient) -> None:
     ph_token, ph_user = _login(client, "pharmacist.rspuram@thulasipharmacy.local")
     bm_token, bm_user = _login(client, "manager.rspuram@thulasipharmacy.local")
-    zm_token, zm_user = _login(client, "zonal.west@thulasipharmacy.local")
-    owner_token, _ = _login(client, "owner@thulasipharmacy.local")
-    admin_token, _ = _login(client, "admin@thulasipharmacy.local")
+    owner_token, owner_user = _login(client, "owner@thulasipharmacy.local")
+
+    # Legacy roles are NOT auto-converted and are blocked cleanly under Version 1 3-role policy
+    assert (
+        client.post("/api/auth/login", json={"email": "zonal.west@thulasipharmacy.local", "password": TEST_PASSWORD}).status_code
+        == 403
+    )
+    assert (
+        client.post("/api/auth/login", json={"email": "admin@thulasipharmacy.local", "password": TEST_PASSWORD}).status_code
+        == 403
+    )
 
     # Pharmacist CANNOT access admin users, audit logs, or management reports
     assert client.get("/api/users", headers=_headers(ph_token)).status_code == 403
@@ -106,23 +114,15 @@ def test_rbac_hierarchical_isolation_enforced_in_backend(client: TestClient) -> 
     assert client.get(f"/api/requests?branch_id={mdu_branch['id']}", headers=_headers(bm_token)).status_code == 403
     assert client.get(f"/api/calls?branch_id={rs_branch['id']}", headers=_headers(bm_token)).status_code == 200
 
-    # Zonal Manager West sees Coimbatore branches ONLY, NOT Madurai
-    zm_branches = client.get("/api/branches", headers=_headers(zm_token)).json()
-    assert all(b["code"] != "MDU-KKN" for b in zm_branches)
-    assert client.get(f"/api/calls?branch_id={mdu_branch['id']}", headers=_headers(zm_token)).status_code == 403
-
-    # Owner sees org-wide dashboard & all branches, but CANNOT manage system users without system_admin role
+    # Owner sees org-wide dashboard, all branches, users, and audit logs (supervisory + admin)
     owner_dash = client.get("/api/dashboard/overview", headers=_headers(owner_token))
     assert owner_dash.status_code == 200
     assert owner_dash.json()["scope_level"] == "org"
-    assert client.get("/api/users", headers=_headers(owner_token)).status_code == 403
-
-    # System Admin CAN view users and audit logs
-    assert client.get("/api/users", headers=_headers(admin_token)).status_code == 200
-    assert client.get("/api/audit-logs", headers=_headers(admin_token)).status_code == 200
+    assert client.get("/api/users", headers=_headers(owner_token)).status_code == 200
+    assert client.get("/api/audit-logs", headers=_headers(owner_token)).status_code == 200
     assert ph_user["scope_level"] == "self"
     assert bm_user["scope_level"] == "branch"
-    assert zm_user["scope_level"] == "zone"
+    assert owner_user["scope_level"] == "org"
 
 
 def test_call_registration_transcript_requests_and_followups_lifecycle(client: TestClient) -> None:
@@ -267,8 +267,9 @@ def test_transcription_websocket_in_memory_and_ollama_extraction(client: TestCli
     assert st.status_code == 200
     assert st.json()["privacy_mode"]["audio_recording_storage"] is False
 
-    # WebSocket live transcription session (strictly in-memory 16kHz PCM int16 buffer)
-    with client.websocket_connect(f"/api/ws/transcription/live?token={ph_token}&language=auto&sample_rate=16000") as ws:
+    # WebSocket live transcription session (first-frame auth handshake; never query-param token)
+    with client.websocket_connect("/api/ws/transcription/live") as ws:
+        ws.send_json({"type": "auth", "token": ph_token, "language": "auto", "sample_rate": 16000})
         ready_msg = ws.receive_json()
         assert ready_msg["type"] == "ready"
         assert ready_msg["audio_retained"] is False
@@ -304,11 +305,11 @@ def test_transcription_websocket_in_memory_and_ollama_extraction(client: TestCli
 
 
 def test_shopaid_csv_fallback_and_reports_csv_export(client: TestClient) -> None:
-    admin_token, _ = _login(client, "admin@thulasipharmacy.local")
+    owner_token, _ = _login(client, "owner@thulasipharmacy.local")
     bm_token, _ = _login(client, "manager.rspuram@thulasipharmacy.local")
 
     # Verify ShopAid & Telephony start disconnected / csv_fallback_only
-    ints = client.get("/api/integrations", headers=_headers(admin_token)).json()
+    ints = client.get("/api/integrations", headers=_headers(owner_token)).json()
     keys = {i["integration_key"]: i for i in ints}
     assert keys["shopaid_inventory"]["status"] in ("disconnected", "csv_fallback_only")
     assert keys["telephony_pbx"]["status"] == "disconnected"
@@ -322,7 +323,7 @@ def test_shopaid_csv_fallback_and_reports_csv_export(client: TestClient) -> None
     )
     imp = client.post(
         "/api/integrations/shopaid/import-csv",
-        headers=_headers(admin_token),
+        headers=_headers(owner_token),
         files={"file": ("shopaid_sample.csv", csv_bytes, "text/csv")},
     )
     assert imp.status_code == 200
@@ -344,19 +345,19 @@ def test_shopaid_csv_fallback_and_reports_csv_export(client: TestClient) -> None
 
 
 def test_rbac_permission_revocation_and_self_role_guard(client: TestClient) -> None:
-    admin_token, admin_user = _login(client, "admin@thulasipharmacy.local")
+    owner_token, owner_user = _login(client, "owner@thulasipharmacy.local")
     ph_token, _ = _login(client, "pharmacist.rspuram@thulasipharmacy.local")
 
-    # Admin cannot modify their own roles
+    # Owner cannot modify their own roles
     self_role_upd = client.patch(
-        f"/api/users/{admin_user['id']}",
-        headers=_headers(admin_token),
-        json={"role_codes": ["owner"]},
+        f"/api/users/{owner_user['id']}",
+        headers=_headers(owner_token),
+        json={"role_codes": ["pharmacist"]},
     )
     assert self_role_upd.status_code == 400
 
     # Find pharmacist role and test live permission revocation (DEF-01 fix)
-    roles = client.get("/api/roles", headers=_headers(admin_token)).json()
+    roles = client.get("/api/roles", headers=_headers(owner_token)).json()
     ph_role = next(r for r in roles if r["code"] == "pharmacist")
     original_perms = list(ph_role["permissions"])
     assert "integrations:lookup_catalog" in original_perms
@@ -369,7 +370,7 @@ def test_rbac_permission_revocation_and_self_role_guard(client: TestClient) -> N
     try:
         upd = client.put(
             f"/api/roles/{ph_role['id']}/permissions",
-            headers=_headers(admin_token),
+            headers=_headers(owner_token),
             json={"permission_codes": reduced_perms},
         )
         assert upd.status_code == 200
@@ -381,7 +382,7 @@ def test_rbac_permission_revocation_and_self_role_guard(client: TestClient) -> N
         # Restore original permissions so subsequent tests & demo users remain intact
         restore = client.put(
             f"/api/roles/{ph_role['id']}/permissions",
-            headers=_headers(admin_token),
+            headers=_headers(owner_token),
             json={"permission_codes": original_perms},
         )
         assert restore.status_code == 200
@@ -391,13 +392,13 @@ def test_rbac_permission_revocation_and_self_role_guard(client: TestClient) -> N
 
 
 def test_metrics_reconciliation_admin_dashboard_and_customer_crud(client: TestClient) -> None:
-    admin_token, _ = _login(client, "admin@thulasipharmacy.local")
+    owner_token, _ = _login(client, "owner@thulasipharmacy.local")
     ph_token, _ = _login(client, "pharmacist.rspuram@thulasipharmacy.local")
 
-    # System Admin dashboard includes system_admin_summary, scheduler, and CBE-GP staffing warning
-    admin_dash = client.get("/api/dashboard/overview", headers=_headers(admin_token))
-    assert admin_dash.status_code == 200
-    summary = admin_dash.json()["system_admin_summary"]
+    # Owner supervisory dashboard includes system_admin_summary, scheduler, and CBE-GP staffing warning
+    owner_dash = client.get("/api/dashboard/overview", headers=_headers(owner_token))
+    assert owner_dash.status_code == 200
+    summary = owner_dash.json()["system_admin_summary"]
     assert summary is not None
     assert summary["database_healthy"] is True
     assert summary["scheduler"]["running"] is True
@@ -447,15 +448,15 @@ def test_metrics_reconciliation_admin_dashboard_and_customer_crud(client: TestCl
 
 
 def test_admin_system_health_endpoint_rbac_and_live_checks(client: TestClient) -> None:
-    admin_token, _ = _login(client, "admin@thulasipharmacy.local")
+    owner_token, _ = _login(client, "owner@thulasipharmacy.local")
     ph_token, _ = _login(client, "pharmacist.rspuram@thulasipharmacy.local")
 
     # Unauthenticated and pharmacist must be rejected
     assert client.get("/api/admin/system-health").status_code == 401
     assert client.get("/api/admin/system-health", headers=_headers(ph_token)).status_code == 403
 
-    # System Admin receives live health diagnostics for all 10 monitored components without leaking secrets
-    resp = client.get("/api/admin/system-health", headers=_headers(admin_token))
+    # Owner receives live health diagnostics for all 10 monitored components without leaking secrets
+    resp = client.get("/api/admin/system-health", headers=_headers(owner_token))
     assert resp.status_code == 200
     body = resp.json()
     assert body["summary"]["total"] == 10

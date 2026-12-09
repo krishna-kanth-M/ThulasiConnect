@@ -36,6 +36,7 @@ class MedicineRequest(Base):
     __table_args__ = (
         Index("ix_med_requests_branch_status", "branch_id", "status"),
         Index("ix_med_requests_assigned_status", "assigned_employee_id", "status"),
+        Index("ix_med_requests_branch_created", "branch_id", "created_at"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -54,7 +55,7 @@ class MedicineRequest(Base):
         ForeignKey("employees.id", ondelete="SET NULL"), nullable=True, index=True
     )
     created_by_user_id: Mapped[int | None] = mapped_column(
-        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
     # new | in_progress | waiting_for_info | waiting_for_stock | follow_up_required | resolved | closed | cancelled

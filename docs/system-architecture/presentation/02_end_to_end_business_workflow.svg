@@ -1,0 +1,349 @@
+<svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+    
+  <defs>
+    <filter id="card-shadow" x="-3%" y="-3%" width="106%" height="108%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-navy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#1E3A8A"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#D97706"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#7C3AED"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+    <rect width="1920" height="1080" fill="#F8FAFC"/>
+    
+    <!-- Top Header Bar -->
+    <rect x="0" y="0" width="1920" height="90" fill="#0F172A"/>
+    <rect x="0" y="86" width="1920" height="4" fill="#2563EB"/>
+    
+    <text x="50" y="42" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="24" font-weight="800" fill="#FFFFFF" letter-spacing="0.5">THULASICONNECT</text>
+    <text x="260" y="42" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#93C5FD">|  BUSINESS PROCESS DESIGN  •  PLATE 02</text>
+    <text x="50" y="68" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#E2E8F0">End-to-End Operational Workflow — From Inbound Customer Phone Call to Executive Governance</text>
+    
+    <rect x="1650" y="28" width="220" height="34" rx="17" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+    <circle cx="1670" cy="45" r="5" fill="#10B981"/>
+    <text x="1685" y="50" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#E2E8F0">Enterprise Ready • v1.0</text>
+    
+    
+    <g transform="translate(50, 120)">
+      
+      <!-- STAGE 1: INGESTION -->
+      <g transform="translate(0, 0)">
+        <rect width="240" height="880" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="240" height="42" rx="10" fill="#1E3A8A"/>
+        <rect x="0" y="30" width="240" height="12" fill="#1E3A8A"/>
+        <text x="15" y="26" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">1. CALL RECEPTION</text>
+        
+        <!-- Step 1.1 -->
+        <g transform="translate(15, 60)"><rect width="210" height="110" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#1E3A8A">Inbound Call Arrives</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">Customer calls branch counter</text>
+          <text x="12" y="62" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Caller phone detected</text>
+          <text x="12" y="80" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Telephony PBX rings counter</text>
+        </g>
+        
+        <line x1="120" y1="170" x2="120" y2="195" stroke="#2563EB" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+        
+        <!-- Step 1.2 -->
+        <g transform="translate(15, 195)"><rect width="210" height="120" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#0F172A">Pharmacist Answers</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">Attends phone &amp; opens:</text>
+          <text x="12" y="64" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#2563EB">Live Call Desk (/live-call)</text>
+          <text x="12" y="84" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Customer profile indexed</text>
+          <text x="12" y="102" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">New row inserted into calls</text>
+        </g>
+        
+        <line x1="120" y1="315" x2="120" y2="340" stroke="#2563EB" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+        
+        <!-- Step 1.3 -->
+        <g transform="translate(15, 340)"><rect width="210" height="120" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#1E3A8A">Web Audio Ingestion</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">AudioWorklet downsamples:</text>
+          <text x="12" y="64" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#2563EB">16 kHz, 16-bit Mono PCM</text>
+          <text x="12" y="84" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">WSS binary transmission</text>
+          <text x="12" y="102" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">250–500ms chunk cadence</text>
+        </g>
+      </g>
+
+      <line x1="240" y1="400" x2="260" y2="400" stroke="#2563EB" stroke-width="2" marker-end="url(#arrow-blue)"/>
+
+      <!-- STAGE 2: IN-MEMORY STT -->
+      <g transform="translate(260, 0)">
+        <rect width="240" height="880" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="240" height="42" rx="10" fill="#7C3AED"/>
+        <rect x="0" y="30" width="240" height="12" fill="#7C3AED"/>
+        <text x="15" y="26" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">2. IN-MEMORY STT</text>
+
+        <g transform="translate(15, 60)"><rect width="210" height="110" rx="8" fill="#FAF5FF" stroke="#7C3AED" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#7C3AED">RAM Ring Buffer</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">Sliding window: ~4s / 128KB</text>
+          <text x="12" y="64" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">In-memory volatile buffer</text>
+          <text x="12" y="84" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#DC2626">Zero audio written to disk</text>
+        </g>
+
+        <line x1="120" y1="170" x2="120" y2="195" stroke="#7C3AED" stroke-width="1.5" marker-end="url(#arrow-purple)"/>
+
+        <g transform="translate(15, 195)"><rect width="210" height="120" rx="8" fill="#FAF5FF" stroke="#7C3AED" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#7C3AED">Faster-Whisper Model</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">CTranslate2 Base INT8 Engine</text>
+          <text x="12" y="64" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">PyAnnote VAD Filter</text>
+          <text x="12" y="84" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Transcribes Tamil &amp; English</text>
+          <text x="12" y="102" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#059669">buffer.clear() upon decode</text>
+        </g>
+
+        <line x1="120" y1="315" x2="120" y2="340" stroke="#7C3AED" stroke-width="1.5" marker-end="url(#arrow-purple)"/>
+
+        <g transform="translate(15, 340)"><rect width="210" height="120" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#0F172A">Live Transcript Stream</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">Broadcasts JSON segments:</text>
+          <text x="12" y="64" font-family="monospace, 'Segoe UI', sans-serif" font-size="10" fill="#2563EB">{speaker, text, conf}</text>
+          <text x="12" y="84" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Appends to live browser view</text>
+          <text x="12" y="102" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Real-time visual feedback</text>
+        </g>
+      </g>
+
+      <line x1="500" y1="400" x2="520" y2="400" stroke="#2563EB" stroke-width="2" marker-end="url(#arrow-blue)"/>
+
+      <!-- STAGE 3: ENTITY EXTRACTION -->
+      <g transform="translate(520, 0)">
+        <rect width="240" height="880" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="240" height="42" rx="10" fill="#059669"/>
+        <rect x="0" y="30" width="240" height="12" fill="#059669"/>
+        <text x="15" y="26" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">3. ENTITY EXTRACTION</text>
+
+        <g transform="translate(15, 60)"><rect width="210" height="130" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#059669">Heuristic Regex Engine</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">Deterministic regex parser:</text>
+          <text x="12" y="64" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Detects brand: Dolo, Telma</text>
+          <text x="12" y="82" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Strength: 650mg, 40mg</text>
+          <text x="12" y="100" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Dosage &amp; quantity units</text>
+          <text x="12" y="118" font-family="'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#059669">&lt; 2ms latency • 0 extra RAM</text>
+        </g>
+
+        <line x1="120" y1="190" x2="120" y2="215" stroke="#059669" stroke-width="1.5" marker-end="url(#arrow-green)"/>
+
+        <g transform="translate(15, 215)"><rect width="210" height="140" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#D97706">Human Verification</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">Pharmacist confirms:</text>
+          <text x="12" y="64" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">• Correct brand spelling</text>
+          <text x="12" y="82" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">• Strength &amp; tablet/syrup form</text>
+          <text x="12" y="100" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">• Prescribed quantity strips</text>
+          <text x="12" y="122" font-family="'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#D97706">CLINICAL SAFETY MANDATE</text>
+        </g>
+      </g>
+
+      <line x1="760" y1="285" x2="780" y2="285" stroke="#2563EB" stroke-width="2" marker-end="url(#arrow-blue)"/>
+
+      <!-- STAGE 4: INVENTORY CHECK -->
+      <g transform="translate(780, 0)">
+        <rect width="250" height="880" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="250" height="42" rx="10" fill="#0891B2"/>
+        <rect x="0" y="30" width="250" height="12" fill="#0891B2"/>
+        <text x="15" y="26" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">4. INVENTORY DECISION</text>
+
+        <g transform="translate(15, 60)"><rect width="220" height="90" rx="8" fill="#ECFEFF" stroke="#0891B2" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#0891B2">ShopAid Catalog Lookup</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">Instant SKU &amp; MRP search</text>
+          <text x="12" y="62" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">/api/integrations/shopaid/catalog</text>
+          <text x="12" y="78" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Returns verified packaging</text>
+        </g>
+
+        <!-- 3-Way Branch Decision -->
+        <g transform="translate(15, 175)"><rect width="220" height="110" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1"/>
+          <text x="12" y="22" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#059669">A. In Stock (Local Counter)</text>
+          <text x="12" y="40" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">Available at branch counter</text>
+          <text x="12" y="58" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Pharmacist quotes price</text>
+          <text x="12" y="78" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#059669">Outcome: order_placed</text>
+          <text x="12" y="96" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">Pack for pickup / delivery</text>
+        </g>
+
+        <g transform="translate(15, 305)"><rect width="220" height="120" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1"/>
+          <text x="12" y="22" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#1E3A8A">B. Sister Branch Transfer</text>
+          <text x="12" y="40" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">Stock at nearby store</text>
+          <text x="12" y="58" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">e.g. RS Puram → Gandhipuram</text>
+          <text x="12" y="78" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#2563EB">waiting_for_stock</text>
+          <text x="12" y="96" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">Alerts sister branch staff</text>
+          <text x="12" y="110" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">Internal runner transfer</text>
+        </g>
+
+        <g transform="translate(15, 445)"><rect width="220" height="120" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1"/>
+          <text x="12" y="22" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#D97706">C. Network Stockout</text>
+          <text x="12" y="40" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">Unavailable across chain</text>
+          <text x="12" y="58" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Check distributor lead time</text>
+          <text x="12" y="78" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#D97706">Outcome: followup_needed</text>
+          <text x="12" y="96" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">Schedules customer callback</text>
+          <text x="12" y="110" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">Enforces SLA due date</text>
+        </g>
+      </g>
+
+      <line x1="1030" y1="285" x2="1050" y2="285" stroke="#2563EB" stroke-width="2" marker-end="url(#arrow-blue)"/>
+      <line x1="1030" y1="505" x2="1310" y2="505" stroke="#D97706" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#arrow-amber)"/>
+
+      <!-- STAGE 5: REQUEST FSM -->
+      <g transform="translate(1050, 0)">
+        <rect width="240" height="880" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="240" height="42" rx="10" fill="#2563EB"/>
+        <rect x="0" y="30" width="240" height="12" fill="#2563EB"/>
+        <text x="15" y="26" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">5. REQUEST LIFECYCLE</text>
+
+        <g transform="translate(15, 60)"><rect width="210" height="60" rx="6" fill="#EFF6FF" stroke="#2563EB" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#2563EB">1. new</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">Created from Call Desk</text>
+        </g>
+
+        <line x1="120" y1="120" x2="120" y2="140" stroke="#2563EB" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+        <g transform="translate(15, 140)"><rect width="210" height="60" rx="6" fill="#FFFBEB" stroke="#D97706" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#D97706">2. in_progress</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">Accepted by counter staff</text>
+        </g>
+
+        <line x1="120" y1="200" x2="120" y2="220" stroke="#2563EB" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+        <g transform="translate(15, 220)"><rect width="210" height="60" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#0F172A">3. waiting_for_stock</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Transfer / distributor transit</text>
+        </g>
+
+        <line x1="120" y1="280" x2="120" y2="300" stroke="#2563EB" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+        <g transform="translate(15, 300)"><rect width="210" height="60" rx="6" fill="#ECFDF5" stroke="#059669" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#059669">4. resolved</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">Packed &amp; customer notified</text>
+        </g>
+
+        <line x1="120" y1="360" x2="120" y2="380" stroke="#2563EB" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+        <g transform="translate(15, 380)"><rect width="210" height="60" rx="6" fill="#1E3A8A" stroke="#0F172A" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">5. closed</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#E2E8F0">Customer collected medicine</text>
+        </g>
+
+        <g transform="translate(15, 460)"><rect width="210" height="60" rx="6" fill="#FEF2F2" stroke="#DC2626" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#DC2626">cancelled</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Customer declined / Rx missing</text>
+        </g>
+      </g>
+
+      <line x1="1290" y1="410" x2="1550" y2="410" stroke="#059669" stroke-width="2" marker-end="url(#arrow-green)"/>
+
+      <!-- STAGE 6: SLA ESCALATIONS -->
+      <g transform="translate(1310, 0)">
+        <rect width="240" height="880" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="240" height="42" rx="10" fill="#D97706"/>
+        <rect x="0" y="30" width="240" height="12" fill="#D97706"/>
+        <text x="15" y="26" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">6. SLA ESCALATIONS</text>
+
+        <g transform="translate(15, 60)"><rect width="210" height="110" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1"/>
+          <text x="12" y="22" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#1E3A8A">Promised Callback</text>
+          <text x="12" y="40" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">FollowUp.due_at assigned</text>
+          <text x="12" y="58" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Priority: normal | urgent</text>
+          <text x="12" y="78" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Assigned to employee ID</text>
+          <text x="12" y="96" font-family="'Segoe UI', sans-serif" font-size="10" font-weight="600" fill="#2563EB">Status: pending</text>
+        </g>
+
+        <line x1="120" y1="170" x2="120" y2="195" stroke="#D97706" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+
+        <!-- Level 1 Escalation -->
+        <g transform="translate(15, 195)"><rect width="210" height="110" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1"/>
+          <text x="12" y="22" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#D97706">Level 1: Branch Manager</text>
+          <text x="12" y="40" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#DC2626">Overdue &gt;= +60 Minutes</text>
+          <text x="12" y="58" font-family="'Segoe UI', sans-serif" font-size="10" fill="#334155">Auto-generates L1 Alert</text>
+          <text x="12" y="76" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">BM steps in / reassigns</text>
+          <text x="12" y="94" font-family="'Segoe UI', sans-serif" font-size="9.5" fill="#64748B">Deduplicated notification</text>
+        </g>
+
+        <line x1="120" y1="305" x2="120" y2="330" stroke="#D97706" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+
+        <!-- Level 2 Escalation -->
+        <g transform="translate(15, 330)"><rect width="210" height="110" rx="8" fill="#FEF2F2" stroke="#DC2626" stroke-width="1"/>
+          <text x="12" y="22" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#DC2626">Level 2: Zonal Manager</text>
+          <text x="12" y="40" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#DC2626">Overdue &gt;= +240 Minutes</text>
+          <text x="12" y="58" font-family="'Segoe UI', sans-serif" font-size="10" fill="#334155">Auto-generates L2 Alert</text>
+          <text x="12" y="76" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">Zonal operations warning</text>
+          <text x="12" y="94" font-family="'Segoe UI', sans-serif" font-size="9.5" fill="#64748B">Branch compliance penalised</text>
+        </g>
+
+        <line x1="120" y1="440" x2="120" y2="465" stroke="#DC2626" stroke-width="1.5" marker-end="url(#arrow-slate)"/>
+
+        <!-- Level 3 Escalation -->
+        <g transform="translate(15, 465)"><rect width="210" height="115" rx="8" fill="#0F172A" stroke="#DC2626" stroke-width="1"/>
+          <text x="12" y="22" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#EF4444">Level 3: Executive Owner</text>
+          <text x="12" y="40" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#FCA5A5">Overdue &gt;= +1440m (24h)</text>
+          <text x="12" y="58" font-family="'Segoe UI', sans-serif" font-size="10" fill="#E2E8F0">Critical Managing Director Alert</text>
+          <text x="12" y="76" font-family="'Segoe UI', sans-serif" font-size="10" fill="#94A3B8">Organization-wide breach</text>
+          <text x="12" y="96" font-family="'Segoe UI', sans-serif" font-size="9.5" font-weight="700" fill="#F87171">Audited Board Escalation</text>
+        </g>
+
+        <!-- Lock Chip -->
+        <g transform="translate(15, 600)"><rect width="210" height="60" rx="6" fill="#FAF5FF" stroke="#7C3AED" stroke-width="1"/>
+          <text x="10" y="20" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#7C3AED">Advisory Lock Safe</text>
+          <text x="10" y="38" font-family="'Segoe UI', sans-serif" font-size="9.5" fill="#334155">pg_try_advisory_lock(84251293)</text>
+          <text x="10" y="52" font-family="'Segoe UI', sans-serif" font-size="9.5" fill="#64748B">Zero duplicate alerts across cluster</text>
+        </g>
+      </g>
+
+      <line x1="1550" y1="520" x2="1570" y2="520" stroke="#DC2626" stroke-width="2" marker-end="url(#arrow-slate)"/>
+
+      <!-- STAGE 7: EXECUTIVE DASHBOARDS -->
+      <g transform="translate(1570, 0)">
+        <rect width="250" height="880" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="250" height="42" rx="10" fill="#0F172A"/>
+        <rect x="0" y="30" width="250" height="12" fill="#0F172A"/>
+        <text x="15" y="26" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">7. EXECUTIVE GOVERNANCE</text>
+
+        <g transform="translate(15, 60)"><rect width="220" height="130" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#1E3A8A">Executive Dashboard (/)</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">Aggregated KPI Counts:</text>
+          <text x="12" y="64" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">• Total Calls Attended (Today/Wtd)</text>
+          <text x="12" y="82" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">• Requests Resolved &amp; Revenue</text>
+          <text x="12" y="100" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">• SLA Compliance % Rate</text>
+          <text x="12" y="118" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#059669">Scoped to user's branch / zone</text>
+        </g>
+
+        <g transform="translate(15, 210)"><rect width="220" height="120" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#0F172A">Zonal Comparison View</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">Multi-Branch Benchmark:</text>
+          <text x="12" y="64" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">• Coimbatore vs Madurai Zones</text>
+          <text x="12" y="82" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">• RS Puram vs Gandhipuram</text>
+          <text x="12" y="102" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">• Staff Turnaround Time (TAT)</text>
+        </g>
+
+        <g transform="translate(15, 350)"><rect width="220" height="110" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#059669">CSV Export Engine</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">/api/reports/{type}/export.csv</text>
+          <text x="12" y="64" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">• Daily Call Logs &amp; Outcomes</text>
+          <text x="12" y="82" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">• SLA Performance Summary</text>
+          <text x="12" y="98" font-family="'Segoe UI', sans-serif" font-size="10" font-weight="600" fill="#059669">Audited Export Timestamp</text>
+        </g>
+
+        <g transform="translate(15, 480)"><rect width="220" height="120" rx="8" fill="#FEF2F2" stroke="#DC2626" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#DC2626">Security &amp; Audit Logs</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">Immutable Event Trail:</text>
+          <text x="12" y="64" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">• Auth Logins / Logouts</text>
+          <text x="12" y="82" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">• Request State Changes</text>
+          <text x="12" y="100" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">• Escalation Acknowledgments</text>
+        </g>
+      </g>
+    </g>
+    
+    <!-- Footer -->
+    <rect x="0" y="1040" width="1920" height="40" fill="#0F172A"/>
+    <text x="50" y="1065" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="500" fill="#94A3B8">ThulasiConnect Architecture Presentation  •  Plate 02: End-to-End Operational Workflow Model</text>
+    <text x="1560" y="1065" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="500" fill="#94A3B8">Strict Audio Privacy Invariant: AUDIO_STORAGE_ENABLED=false</text>
+    
+  </svg>

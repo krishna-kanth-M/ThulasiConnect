@@ -7,7 +7,6 @@ Never exposes passwords, API keys, tokens, or raw database connection strings.
 import platform
 import time
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import httpx
@@ -225,63 +224,90 @@ def get_admin_system_health(
             )
         )
 
-    # 5. Faster-Whisper Speech-to-Text
+    # 5. Speech-to-Text Primary Provider & Local Fallback
     stt_info = transcription_service.get_status()
-    model_dir = Path(stt_info["download_root"])
-    cache_exists = model_dir.exists() and any(model_dir.glob("*faster-whisper*"))
-    try:
-        import faster_whisper  # noqa: F401
+    active_provider = stt_info.get("active_provider", "faster_whisper")
+    fw_details = stt_info.get("providers", {}).get("faster_whisper", {})
 
-        fw_import_ok = True
-        fw_err = None
-    except Exception as exc:
-        fw_import_ok = False
-        fw_err = str(exc)
-
-    if not fw_import_ok:
-        fw_status = "FAILED"
-        fw_conn = "Disconnected"
-    elif cache_exists:
-        fw_status = "CONNECTED AND VERIFIED"
-        fw_conn = "Connected"
+    if stt_info.get("error"):
+        stt_health_status = "FAILED"
+        stt_conn = "Disconnected"
+        stt_err = str(stt_info["error"])
+    elif active_provider == "indiaspeaks":
+        stt_health_status = "NOT CONFIGURED"
+        stt_conn = "Disconnected"
+        stt_err = stt_info.get("message") or "IndiaSpeaksAI API documentation and credentials are not yet configured."
+    elif active_provider == "sarvam":
+        sarvam_details = stt_info.get("providers", {}).get("sarvam", {})
+        if not sarvam_details.get("configured", False):
+            stt_health_status = "NOT CONFIGURED"
+            stt_conn = "Disconnected"
+            stt_err = "SARVAM_API_KEY is not configured in backend environment."
+        else:
+            # Key is present on backend; live handshake is verified separately by functional tests
+            stt_health_status = "CONNECTED BUT NOT FULLY VERIFIED"
+            stt_conn = "Connected"
+            stt_err = None
+    elif active_provider == "faster_whisper":
+        if not fw_details.get("configured", False):
+            stt_health_status = "FAILED"
+            stt_conn = "Disconnected"
+            stt_err = "faster-whisper package is not available."
+        elif fw_details.get("model_cache_present"):
+            stt_health_status = "CONNECTED AND VERIFIED"
+            stt_conn = "Connected"
+            stt_err = None
+        else:
+            stt_health_status = "CONNECTED BUT NOT FULLY VERIFIED"
+            stt_conn = "Connected"
+            stt_err = "Local model cache directory missing configured Faster-Whisper weights."
     else:
-        fw_status = "CONNECTED BUT NOT FULLY VERIFIED"
-        fw_conn = "Connected"
-        fw_err = "Local model cache directory missing configured Faster-Whisper weights."
+        stt_health_status = "CONNECTED AND VERIFIED" if stt_info.get("ready") else "NOT CONFIGURED"
+        stt_conn = "Connected" if stt_info.get("ready") else "Disconnected"
+        stt_err = stt_info.get("message")
 
     components.append(
         _record_status(
-            "faster_whisper",
-            "Faster-Whisper Speech-to-Text",
-            status=fw_status,
-            connection=fw_conn,
+            "speech_to_text",
+            f"Speech-to-Text ({stt_info.get('display_name', active_provider)})",
+            status=stt_health_status,
+            connection=stt_conn,
             details={
-                "model_size": stt_info["model_size"],
-                "device": stt_info["device"],
-                "compute_type": stt_info["compute_type"],
-                "vad_filter": stt_info["vad_filter"],
-                "model_cache_present": cache_exists,
-                "model_loaded_in_ram": stt_info["loaded"],
+                "active_provider": active_provider,
+                "configured_provider": stt_info.get("configured_provider"),
+                "fallback_enabled": stt_info.get("fallback_enabled", False),
+                "fallback_provider": stt_info.get("fallback_provider"),
+                "fallback_ready": stt_info.get("fallback_ready", False),
+                "model_identifier": stt_info.get("model_identifier"),
+                "model_size": stt_info.get("model_size"),
+                "device": stt_info.get("device"),
+                "compute_type": stt_info.get("compute_type"),
+                "vad_filter": stt_info.get("vad_filter"),
+                "model_cache_present": fw_details.get("model_cache_present"),
+                "model_loaded_in_ram": stt_info.get("loaded", False),
                 "audio_storage_enabled": False,
             },
-            last_error=fw_err,
+            last_error=stt_err,
         )
     )
 
     # 6. WebSocket Transcription Endpoint
+    ws_ready = bool(stt_info.get("ready") or (stt_info.get("fallback_enabled") and stt_info.get("fallback_ready")))
     components.append(
         _record_status(
             "websocket",
             "Live Transcription WebSocket",
-            status="CONNECTED AND VERIFIED" if fw_import_ok else "FAILED",
-            connection="Connected" if fw_import_ok else "Disconnected",
+            status="CONNECTED AND VERIFIED" if ws_ready else "CONFIGURED BUT DISCONNECTED",
+            connection="Connected" if ws_ready else "Disconnected",
             details={
                 "path": "/api/ws/transcription/live",
                 "auth_required": True,
+                "active_provider": active_provider,
+                "fallback_enabled": stt_info.get("fallback_enabled", False),
                 "buffer_mode": "in_memory_ephemeral_only",
                 "chunk_seconds": 4,
             },
-            last_error=fw_err,
+            last_error=stt_err if not ws_ready else None,
         )
     )
 

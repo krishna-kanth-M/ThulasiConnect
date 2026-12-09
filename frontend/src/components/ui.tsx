@@ -12,13 +12,13 @@ export function Button({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const base =
-    'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[#3F72AF]/40 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
+    'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[#2F6BBA]/30 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
   const variants = {
-    primary: 'bg-[#3F72AF] text-white hover:bg-[#325d91]',
-    secondary: 'bg-[#DBE2EF] text-[#112D4E] hover:bg-[#c8d4e8]',
-    outline: 'border border-[#DBE2EF] bg-white text-[#112D4E] hover:bg-[#F9F7F7]',
-    danger: 'bg-rose-600 text-white hover:bg-rose-700',
-    ghost: 'text-[#112D4E] hover:bg-[#DBE2EF]/50',
+    primary: 'bg-[#2F6BBA] text-white hover:bg-[#255694] shadow-xs active:bg-[#1e4679]',
+    secondary: 'bg-[#EAF1F8] text-[#17365D] hover:bg-[#d8e5f2] border border-[#d2e2f1]',
+    outline: 'border border-[#E4E9F0] bg-white text-[#172B4D] hover:bg-[#F6F8FB] hover:border-[#d0d7e2]',
+    danger: 'bg-[#C74646] text-white hover:bg-[#a63535] shadow-xs',
+    ghost: 'text-[#17365D] hover:bg-[#EAF1F8]',
   };
   const sizes = {
     sm: 'px-3 py-1.5 text-xs',
@@ -36,7 +36,7 @@ export function Card({
   className?: string;
 }) {
   return (
-    <div className={clsx('rounded-xl border border-[#DBE2EF] bg-white shadow-xs', className)}>
+    <div className={clsx('rounded-xl border border-[#E4E9F0] bg-white shadow-xs', className)}>
       {children}
     </div>
   );
@@ -52,17 +52,17 @@ export function Badge({
   className?: string;
 }) {
   const tones = {
-    neutral: 'bg-[#F9F7F7] text-[#112D4E] border border-[#DBE2EF]',
-    blue: 'bg-[#DBE2EF] text-[#112D4E]',
-    navy: 'bg-[#112D4E] text-white',
-    green: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
-    amber: 'bg-amber-50 text-amber-800 border border-amber-200',
-    red: 'bg-rose-50 text-rose-800 border border-rose-200',
+    neutral: 'bg-[#F6F8FB] text-[#172B4D] border border-[#E4E9F0]',
+    blue: 'bg-[#EAF1F8] text-[#17365D] border border-[#d2e2f1]',
+    navy: 'bg-[#17365D] text-white',
+    green: 'bg-emerald-50 text-[#16845B] border border-emerald-200',
+    amber: 'bg-amber-50 text-[#C58A20] border border-amber-200',
+    red: 'bg-rose-50 text-[#C74646] border border-rose-200',
   };
   return (
     <span
       className={clsx(
-        'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
+        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
         tones[tone],
         className,
       )}
@@ -83,22 +83,23 @@ export function StatCard({
   value: string | number;
   sublabel?: string;
   icon?: React.ReactNode;
-  tone?: 'default' | 'accent' | 'warning' | 'danger';
+  tone?: 'default' | 'accent' | 'warning' | 'danger' | 'success';
 }) {
   const borderAccent = {
-    default: 'border-[#DBE2EF]',
-    accent: 'border-l-4 border-l-[#3F72AF] border-[#DBE2EF]',
-    warning: 'border-l-4 border-l-amber-500 border-[#DBE2EF]',
-    danger: 'border-l-4 border-l-rose-600 border-[#DBE2EF]',
+    default: 'border-[#E4E9F0]',
+    accent: 'border-l-4 border-l-[#2F6BBA] border-[#E4E9F0]',
+    warning: 'border-l-4 border-l-[#C58A20] border-[#E4E9F0]',
+    danger: 'border-l-4 border-l-[#C74646] border-[#E4E9F0]',
+    success: 'border-l-4 border-l-[#16845B] border-[#E4E9F0]',
   }[tone];
   return (
-    <div className={clsx('rounded-xl border bg-white p-4 shadow-xs', borderAccent)}>
+    <div className={clsx('rounded-xl border bg-white p-5 shadow-xs', borderAccent)}>
       <div className="flex items-start justify-between gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wide text-[#112D4E]/65">{label}</span>
-        {icon && <div className="text-[#3F72AF]">{icon}</div>}
+        <span className="text-xs font-semibold uppercase tracking-wider text-[#667085]">{label}</span>
+        {icon && <div className="text-[#2F6BBA]">{icon}</div>}
       </div>
-      <div className="mt-2 text-2xl font-bold text-[#112D4E]">{value}</div>
-      {sublabel && <div className="mt-1 text-xs text-[#112D4E]/65">{sublabel}</div>}
+      <div className="mt-2 text-2xl font-bold tracking-tight text-[#172B4D]">{value}</div>
+      {sublabel && <div className="mt-1 text-xs text-[#667085]">{sublabel}</div>}
     </div>
   );
 }
@@ -115,18 +116,18 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#112D4E]">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-[#112D4E]/70">{subtitle}</p>}
+        <h1 className="text-2xl font-bold tracking-tight text-[#17365D]">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-[#667085]">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
     </div>
   );
 }
 
 export function LoadingState({ message = 'Loading operational data...' }: { message?: string }) {
   return (
-    <div className="flex items-center justify-center gap-2 rounded-xl border border-[#DBE2EF] bg-white p-10 text-sm text-[#112D4E]/75">
-      <Loader2 className="h-5 w-5 animate-spin text-[#3F72AF]" />
+    <div className="flex items-center justify-center gap-2 rounded-xl border border-[#E4E9F0] bg-white p-10 text-sm text-[#667085]">
+      <Loader2 className="h-5 w-5 animate-spin text-[#2F6BBA]" />
       <span>{message}</span>
     </div>
   );
@@ -142,9 +143,9 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#DBE2EF] bg-white px-6 py-10 text-center">
-      <h3 className="text-sm font-semibold text-[#112D4E]">{title}</h3>
-      <p className="mt-1 max-w-md text-xs text-[#112D4E]/70">{description}</p>
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#E4E9F0] bg-white px-6 py-12 text-center">
+      <h3 className="text-sm font-semibold text-[#172B4D]">{title}</h3>
+      <p className="mt-1 max-w-md text-xs text-[#667085]">{description}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -154,7 +155,7 @@ export function ErrorBanner({ message, onRetry }: { message: string; onRetry?: (
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
       <div className="flex items-center gap-2">
-        <AlertCircle className="h-4 w-4 shrink-0" />
+        <AlertCircle className="h-4 w-4 shrink-0 text-[#C74646]" />
         <span>{message}</span>
       </div>
       {onRetry && (
@@ -181,15 +182,15 @@ export function Modal({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#112D4E]/50 p-4">
-      <div className={clsx('w-full rounded-xl border border-[#DBE2EF] bg-white shadow-xl', maxWidth)}>
-        <div className="flex items-center justify-between border-b border-[#DBE2EF] px-5 py-3.5">
-          <h2 className="text-base font-semibold text-[#112D4E]">{title}</h2>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#17365D]/40 backdrop-blur-xs p-4">
+      <div className={clsx('w-full rounded-xl border border-[#E4E9F0] bg-white shadow-xl', maxWidth)}>
+        <div className="flex items-center justify-between border-b border-[#E4E9F0] px-5 py-3.5">
+          <h2 className="text-base font-semibold text-[#17365D]">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-lg p-1 text-[#112D4E]/60 hover:bg-[#F9F7F7] hover:text-[#112D4E] cursor-pointer"
+            className="rounded-lg p-1 text-[#667085] hover:bg-[#F6F8FB] hover:text-[#172B4D] cursor-pointer transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -229,15 +230,15 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={t.id}
             className={clsx(
-              'flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm shadow-lg',
-              t.tone === 'success' && 'border-emerald-200 bg-emerald-50 text-emerald-900',
-              t.tone === 'error' && 'border-rose-200 bg-rose-50 text-rose-900',
-              t.tone === 'info' && 'border-[#DBE2EF] bg-white text-[#112D4E]',
+              'flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm shadow-md',
+              t.tone === 'success' && 'border-emerald-200 bg-emerald-50 text-[#16845B]',
+              t.tone === 'error' && 'border-rose-200 bg-rose-50 text-[#C74646]',
+              t.tone === 'info' && 'border-[#E4E9F0] bg-white text-[#172B4D]',
             )}
           >
-            {t.tone === 'success' && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
-            {t.tone === 'error' && <AlertCircle className="h-4 w-4 text-rose-600" />}
-            {t.tone === 'info' && <Info className="h-4 w-4 text-[#3F72AF]" />}
+            {t.tone === 'success' && <CheckCircle2 className="h-4 w-4 text-[#16845B]" />}
+            {t.tone === 'error' && <AlertCircle className="h-4 w-4 text-[#C74646]" />}
+            {t.tone === 'info' && <Info className="h-4 w-4 text-[#2F6BBA]" />}
             <span>{t.message}</span>
           </div>
         ))}
@@ -253,4 +254,4 @@ export function useToast() {
 }
 
 export const inputClass =
-  'w-full rounded-lg border border-[#DBE2EF] bg-white px-3 py-2 text-sm text-[#112D4E] placeholder:text-[#112D4E]/45 focus:border-[#3F72AF] focus:outline-none focus:ring-2 focus:ring-[#3F72AF]/20';
+  'w-full rounded-lg border border-[#E4E9F0] bg-white px-3.5 py-2 text-sm text-[#172B4D] placeholder:text-[#667085]/60 focus:border-[#2F6BBA] focus:outline-none focus:ring-2 focus:ring-[#2F6BBA]/20 transition-colors';

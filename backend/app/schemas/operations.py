@@ -13,6 +13,8 @@ CallSourceType = Literal[
 ]
 AttendanceStatus = Literal["attended", "missed", "unregistered", "abandoned"]
 RegistrationStatus = Literal["draft", "registered", "completed", "unregistered"]
+AudioInputType = Literal["laptop_builtin", "bluetooth_headset", "external_mic", "unspecified"]
+TranslationStatus = Literal["pending", "processing", "completed", "failed", "outdated"]
 
 
 class CustomerCreateIn(BaseModel):
@@ -58,6 +60,11 @@ class TranscriptSegmentIn(BaseModel):
     language: str | None = Field(default=None, max_length=24)
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     is_edited: bool = False
+    translated_text_en: str | None = None
+    translation_status: TranslationStatus | None = None
+    translation_model: str | None = Field(default=None, max_length=48)
+    translation_error: str | None = Field(default=None, max_length=255)
+    translation_updated_at: datetime | None = None
 
 
 class TranscriptSegmentOut(BaseModel):
@@ -70,6 +77,31 @@ class TranscriptSegmentOut(BaseModel):
     language: str | None = None
     confidence: float | None = None
     is_edited: bool
+    translated_text_en: str | None = None
+    translation_status: str | None = None
+    translation_model: str | None = None
+    translation_error: str | None = None
+    translation_updated_at: datetime | None = None
+
+
+class SegmentTranslateIn(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+    source_language: str | None = Field(default=None, max_length=24)
+    call_id: int | None = None
+    segment_id: int | None = None
+    sequence_index: int | None = None
+    expected_source_text: str | None = None
+
+
+class SegmentTranslateOut(BaseModel):
+    translated_text_en: str | None = None
+    translation_status: TranslationStatus
+    translation_model: str | None = None
+    detected_source_language: str | None = None
+    translation_error: str | None = None
+    translation_updated_at: datetime
+    latency_ms: float = 0.0
+    segment_id: int | None = None
 
 
 class TranscriptSaveIn(BaseModel):
@@ -103,6 +135,7 @@ class CallCreateIn(BaseModel):
     customer_phone: str | None = Field(default=None, max_length=32)
     call_direction: CallDirection = "inbound"
     call_source_type: CallSourceType = "manual_telephone_call"
+    audio_input_type: AudioInputType | None = None
     attendance_status: AttendanceStatus = "attended"
     registration_status: RegistrationStatus = "registered"
     outcome_code: str | None = None
@@ -118,6 +151,7 @@ class CallUpdateIn(BaseModel):
     customer_name: str | None = Field(default=None, max_length=140)
     customer_phone: str | None = Field(default=None, max_length=32)
     call_direction: CallDirection | None = None
+    audio_input_type: AudioInputType | None = None
     attendance_status: AttendanceStatus | None = None
     registration_status: RegistrationStatus | None = None
     outcome_code: str | None = None
@@ -139,6 +173,7 @@ class CallOut(BaseModel):
     customer_phone: str | None = None
     call_direction: str
     call_source_type: str
+    audio_input_type: str | None = None
     attendance_status: str
     registration_status: str
     outcome_id: int | None = None

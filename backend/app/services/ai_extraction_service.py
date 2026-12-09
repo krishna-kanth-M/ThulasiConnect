@@ -73,7 +73,7 @@ def check_ollama_health() -> dict[str, Any]:
             ),
         }
     try:
-        with httpx.Client(timeout=3.0) as client:
+        with httpx.Client(timeout=httpx.Timeout(0.8, connect=0.4)) as client:
             ver_resp = client.get(f"{settings.ollama_base_url}/api/version")
             tags_resp = client.get(f"{settings.ollama_base_url}/api/tags")
             ver_resp.raise_for_status()

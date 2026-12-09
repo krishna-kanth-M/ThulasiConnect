@@ -13,18 +13,33 @@ from app.schemas.operations import CustomerCreateIn, CustomerOut, CustomerUpdate
 router = APIRouter(prefix="/api/customers", tags=["Customers"])
 
 
+def _customers_out_batch(db: Session, customers: list[Customer]) -> list[CustomerOut]:
+    if not customers:
+        return []
+    customer_ids = [c.id for c in customers]
+    count_rows = db.execute(
+        select(Call.customer_id, func.count(Call.id))
+        .where(Call.customer_id.in_(customer_ids))
+        .group_by(Call.customer_id)
+    ).all()
+    counts = {cust_id: int(cnt) for cust_id, cnt in count_rows if cust_id is not None}
+    return [
+        CustomerOut(
+            id=c.id,
+            branch_id=c.branch_id,
+            full_name=c.full_name,
+            phone_number=c.phone_number,
+            preferred_language=c.preferred_language,
+            notes=c.notes,
+            call_count=counts.get(c.id, 0),
+            created_at=c.created_at,
+        )
+        for c in customers
+    ]
+
+
 def _customer_out(db: Session, c: Customer) -> CustomerOut:
-    cnt = db.scalar(select(func.count(Call.id)).where(Call.customer_id == c.id)) or 0
-    return CustomerOut(
-        id=c.id,
-        branch_id=c.branch_id,
-        full_name=c.full_name,
-        phone_number=c.phone_number,
-        preferred_language=c.preferred_language,
-        notes=c.notes,
-        call_count=cnt,
-        created_at=c.created_at,
-    )
+    return _customers_out_batch(db, [c])[0]
 
 
 @router.get("", response_model=list[CustomerOut])
@@ -32,6 +47,7 @@ def list_customers(
     search: str | None = Query(default=None),
     branch_id: int | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     ctx: AuthContext = Depends(require_permissions("customers:read")),
     db: Session = Depends(get_db),
 ) -> list[CustomerOut]:
@@ -48,8 +64,8 @@ def list_customers(
         q = f"%{search.strip()}%"
         stmt = stmt.where(or_(Customer.full_name.ilike(q), Customer.phone_number.ilike(q)))
 
-    rows = db.scalars(stmt.limit(limit)).all()
-    return [_customer_out(db, c) for c in rows]
+    rows = db.scalars(stmt.offset(offset).limit(limit)).all()
+    return _customers_out_batch(db, list(rows))
 
 
 @router.post("", response_model=CustomerOut, status_code=status.HTTP_201_CREATED)

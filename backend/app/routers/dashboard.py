@@ -15,13 +15,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import and_, case, func, or_, select, text
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
 from app.core.rbac import ROLE_SYSTEM_ADMIN, AuthContext, require_permissions
 from app.models.identity import Employee, Role, User, UserRole
-from app.models.operations import Call
+from app.models.operations import Call, CallTranscript
 from app.models.organization import Branch, Zone
 from app.models.requests import MedicineRequest
 from app.models.workflow import AuditLog, Escalation, FollowUp, IntegrationConfig, Notification
@@ -57,93 +57,121 @@ def _compute_employee_metrics(
         return []
     now = datetime.now(UTC)
     emp_ids = [e.id for e in employees]
-    user_ids = [e.user_id for e in employees]
+    user_ids = list({e.user_id for e in employees})
 
-    calls_stmt = select(Call).options(joinedload(Call.transcript)).where(Call.employee_id.in_(emp_ids))
-    assigned_reqs_stmt = select(MedicineRequest).where(MedicineRequest.assigned_employee_id.in_(emp_ids))
-    created_reqs_stmt = select(MedicineRequest).where(MedicineRequest.created_by_user_id.in_(user_ids))
-    fus_period_stmt = select(FollowUp).where(FollowUp.assigned_employee_id.in_(emp_ids))
-    fus_all_overdue_stmt = select(FollowUp).where(
-        FollowUp.assigned_employee_id.in_(emp_ids),
-        FollowUp.status.in_(["pending", "overdue"]),
-        FollowUp.due_at < now,
+    tel_reg_cond = and_(
+        Call.call_source_type.in_(OPERATIONAL_CALL_SOURCES),
+        Call.registration_status.in_(("registered", "completed")),
+    )
+    complete_call_cond = and_(
+        tel_reg_cond,
+        Call.customer_phone_snapshot.is_not(None),
+        Call.customer_phone_snapshot != "",
+        Call.outcome_id.is_not(None),
+        or_(and_(Call.summary.is_not(None), Call.summary != ""), CallTranscript.id.is_not(None)),
+    )
+    calls_agg_stmt = (
+        select(
+            Call.employee_id,
+            func.count(case((tel_reg_cond, 1))).label("tel_calls"),
+            func.count(case((Call.call_source_type == "browser_microphone_test", 1))).label("mic_sessions"),
+            func.count(case((complete_call_cond, 1))).label("complete_calls"),
+        )
+        .outerjoin(CallTranscript, CallTranscript.call_id == Call.id)
+        .where(Call.employee_id.in_(emp_ids))
+        .group_by(Call.employee_id)
+    )
+
+    resolved_req_cond = MedicineRequest.status.in_(("resolved", "closed"))
+    res_valid_cond = and_(
+        resolved_req_cond,
+        MedicineRequest.resolved_at.is_not(None),
+        MedicineRequest.resolved_at >= MedicineRequest.created_at,
+    )
+    assigned_agg_stmt = (
+        select(
+            MedicineRequest.assigned_employee_id,
+            func.count(MedicineRequest.id).label("total_assigned"),
+            func.count(case((resolved_req_cond, 1))).label("resolved_count"),
+            func.count(case((MedicineRequest.status.in_(OPEN_REQUEST_STATUSES), 1))).label("pending_count"),
+            func.sum(
+                case((res_valid_cond, func.extract("epoch", MedicineRequest.resolved_at - MedicineRequest.created_at)))
+            ).label("res_seconds_sum"),
+            func.count(case((res_valid_cond, 1))).label("res_hours_count"),
+        )
+        .where(MedicineRequest.assigned_employee_id.in_(emp_ids))
+        .group_by(MedicineRequest.assigned_employee_id)
+    )
+
+    created_agg_stmt = (
+        select(MedicineRequest.created_by_user_id, func.count(MedicineRequest.id))
+        .where(MedicineRequest.created_by_user_id.in_(user_ids))
+        .group_by(MedicineRequest.created_by_user_id)
+    )
+
+    fus_period_agg_stmt = (
+        select(
+            FollowUp.assigned_employee_id,
+            func.count(case((FollowUp.status != "cancelled", 1))).label("active_fus"),
+            func.count(case((FollowUp.status == "completed", 1))).label("completed_fus"),
+        )
+        .where(FollowUp.assigned_employee_id.in_(emp_ids))
+        .group_by(FollowUp.assigned_employee_id)
+    )
+
+    fus_overdue_agg_stmt = (
+        select(FollowUp.assigned_employee_id, func.count(FollowUp.id))
+        .where(
+            FollowUp.assigned_employee_id.in_(emp_ids),
+            FollowUp.status.in_(["pending", "overdue"]),
+            FollowUp.due_at < now,
+        )
+        .group_by(FollowUp.assigned_employee_id)
     )
 
     if date_from:
-        calls_stmt = calls_stmt.where(Call.started_at >= date_from)
-        assigned_reqs_stmt = assigned_reqs_stmt.where(MedicineRequest.created_at >= date_from)
-        created_reqs_stmt = created_reqs_stmt.where(MedicineRequest.created_at >= date_from)
-        fus_period_stmt = fus_period_stmt.where(FollowUp.created_at >= date_from)
+        calls_agg_stmt = calls_agg_stmt.where(Call.started_at >= date_from)
+        assigned_agg_stmt = assigned_agg_stmt.where(MedicineRequest.created_at >= date_from)
+        created_agg_stmt = created_agg_stmt.where(MedicineRequest.created_at >= date_from)
+        fus_period_agg_stmt = fus_period_agg_stmt.where(FollowUp.created_at >= date_from)
     if date_to:
-        calls_stmt = calls_stmt.where(Call.started_at <= date_to)
-        assigned_reqs_stmt = assigned_reqs_stmt.where(MedicineRequest.created_at <= date_to)
-        created_reqs_stmt = created_reqs_stmt.where(MedicineRequest.created_at <= date_to)
-        fus_period_stmt = fus_period_stmt.where(FollowUp.created_at <= date_to)
+        calls_agg_stmt = calls_agg_stmt.where(Call.started_at <= date_to)
+        assigned_agg_stmt = assigned_agg_stmt.where(MedicineRequest.created_at <= date_to)
+        created_agg_stmt = created_agg_stmt.where(MedicineRequest.created_at <= date_to)
+        fus_period_agg_stmt = fus_period_agg_stmt.where(FollowUp.created_at <= date_to)
 
-    calls = db.scalars(calls_stmt).unique().all()
-    assigned_reqs = db.scalars(assigned_reqs_stmt).all()
-    created_reqs = db.scalars(created_reqs_stmt).all()
-    fus_period = db.scalars(fus_period_stmt).all()
-    fus_overdue = db.scalars(fus_all_overdue_stmt).all()
-
-    calls_by_emp: dict[int, list[Call]] = {eid: [] for eid in emp_ids}
-    for c in calls:
-        if c.employee_id in calls_by_emp:
-            calls_by_emp[c.employee_id].append(c)
-
-    assigned_by_emp: dict[int, list[MedicineRequest]] = {eid: [] for eid in emp_ids}
-    for r in assigned_reqs:
-        if r.assigned_employee_id in assigned_by_emp:
-            assigned_by_emp[r.assigned_employee_id].append(r)
-
-    created_by_user: dict[int, list[MedicineRequest]] = {uid: [] for uid in user_ids}
-    for r in created_reqs:
-        if r.created_by_user_id in created_by_user:
-            created_by_user[r.created_by_user_id].append(r)
-
-    fus_by_emp: dict[int, list[FollowUp]] = {eid: [] for eid in emp_ids}
-    for f in fus_period:
-        if f.assigned_employee_id in fus_by_emp:
-            fus_by_emp[f.assigned_employee_id].append(f)
-
-    overdue_by_emp: dict[int, int] = {eid: 0 for eid in emp_ids}
-    for f in fus_overdue:
-        if f.assigned_employee_id in overdue_by_emp:
-            overdue_by_emp[f.assigned_employee_id] += 1
+    calls_map = {
+        row.employee_id: row for row in db.execute(calls_agg_stmt).all() if row.employee_id is not None
+    }
+    assigned_map = {
+        row.assigned_employee_id: row
+        for row in db.execute(assigned_agg_stmt).all()
+        if row.assigned_employee_id is not None
+    }
+    created_map = {uid: int(cnt) for uid, cnt in db.execute(created_agg_stmt).all() if uid is not None}
+    fus_period_map = {row.assigned_employee_id: row for row in db.execute(fus_period_agg_stmt).all()}
+    overdue_by_emp = {eid: int(cnt) for eid, cnt in db.execute(fus_overdue_agg_stmt).all()}
 
     out: list[dict[str, Any]] = []
     for emp in employees:
-        ecalls = calls_by_emp[emp.id]
-        e_assigned = assigned_by_emp[emp.id]
-        e_created = created_by_user[emp.user_id]
-        efus = fus_by_emp[emp.id]
+        c_row = calls_map.get(emp.id)
+        tel_calls_cnt = int(c_row.tel_calls) if c_row else 0
+        mic_sessions_cnt = int(c_row.mic_sessions) if c_row else 0
+        complete_calls_cnt = int(c_row.complete_calls) if c_row else 0
+        reg_completeness = round((complete_calls_cnt / tel_calls_cnt) * 100.0, 1) if tel_calls_cnt else None
 
-        tel_calls = [
-            c
-            for c in ecalls
-            if c.call_source_type in OPERATIONAL_CALL_SOURCES
-            and c.registration_status in ("registered", "completed")
-        ]
-        mic_sessions = [c for c in ecalls if c.call_source_type == "browser_microphone_test"]
-        complete_calls = [
-            c
-            for c in tel_calls
-            if (c.customer_phone_snapshot and c.outcome_id is not None and (c.summary or c.transcript is not None))
-        ]
-        reg_completeness = round((len(complete_calls) / len(tel_calls)) * 100.0, 1) if tel_calls else None
+        a_row = assigned_map.get(emp.id)
+        total_assigned = int(a_row.total_assigned) if a_row else 0
+        resolved_cnt = int(a_row.resolved_count) if a_row else 0
+        pending_cnt = int(a_row.pending_count) if a_row else 0
+        res_sec_sum = float(a_row.res_seconds_sum) if (a_row and a_row.res_seconds_sum is not None) else 0.0
+        res_hours_cnt = int(a_row.res_hours_count) if a_row else 0
+        avg_res_hours = round((res_sec_sum / 3600.0) / res_hours_cnt, 2) if res_hours_cnt else None
 
-        resolved_reqs = [r for r in e_assigned if r.status in ("resolved", "closed")]
-        pending_reqs = [r for r in e_assigned if r.status in OPEN_REQUEST_STATUSES]
-        res_hours_list = [
-            (r.resolved_at - r.created_at).total_seconds() / 3600.0
-            for r in resolved_reqs
-            if r.resolved_at is not None and r.resolved_at >= r.created_at
-        ]
-        avg_res_hours = round(sum(res_hours_list) / len(res_hours_list), 2) if res_hours_list else None
-
-        active_fus = [f for f in efus if f.status != "cancelled"]
-        completed_fus = [f for f in active_fus if f.status == "completed"]
-        fu_completion_rate = round((len(completed_fus) / len(active_fus)) * 100.0, 1) if active_fus else None
+        f_row = fus_period_map.get(emp.id)
+        active_fus_cnt = int(f_row.active_fus) if f_row else 0
+        completed_fus_cnt = int(f_row.completed_fus) if f_row else 0
+        fu_completion_rate = round((completed_fus_cnt / active_fus_cnt) * 100.0, 1) if active_fus_cnt else None
 
         out.append(
             {
@@ -153,13 +181,13 @@ def _compute_employee_metrics(
                 "designation": emp.designation,
                 "branch_id": emp.branch_id,
                 "branch_name": emp.branch.name if emp.branch else None,
-                "calls_registered": len(tel_calls),
-                "microphone_test_sessions": len(mic_sessions),
-                "requests_created": len(e_created),
-                "requests_assigned": len(e_assigned),
-                "requests_resolved": len(resolved_reqs),
-                "pending_workload": len(pending_reqs),
-                "overdue_followups": overdue_by_emp[emp.id],
+                "calls_registered": tel_calls_cnt,
+                "microphone_test_sessions": mic_sessions_cnt,
+                "requests_created": created_map.get(emp.user_id, 0),
+                "requests_assigned": total_assigned,
+                "requests_resolved": resolved_cnt,
+                "pending_workload": pending_cnt,
+                "overdue_followups": overdue_by_emp.get(emp.id, 0),
                 "avg_resolution_hours": avg_res_hours,
                 "registration_completeness_pct": reg_completeness,
                 "followup_completion_rate_pct": fu_completion_rate,
@@ -180,53 +208,84 @@ def _compute_branch_metrics(
     now = datetime.now(UTC)
     b_ids = [b.id for b in branches]
 
-    calls_stmt = select(Call).where(Call.branch_id.in_(b_ids))
-    reqs_stmt = select(MedicineRequest).where(MedicineRequest.branch_id.in_(b_ids))
-    # Overdue follow-ups & open escalations represent current operational backlog (all-time)
-    fus_overdue_stmt = select(FollowUp).where(
-        FollowUp.branch_id.in_(b_ids),
-        FollowUp.status.in_(["pending", "overdue"]),
-        FollowUp.due_at < now,
+    reg_cond = and_(
+        Call.call_source_type.in_(OPERATIONAL_CALL_SOURCES),
+        Call.registration_status.in_(("registered", "completed")),
     )
-    esc_open_stmt = select(Escalation).where(
-        Escalation.branch_id.in_(b_ids),
-        Escalation.status != "resolved",
+    unreg_cond = or_(Call.registration_status == "unregistered", Call.attendance_status == "unregistered")
+    calls_agg_stmt = (
+        select(
+            Call.branch_id,
+            func.count(case((Call.call_source_type == "verified_telephony_integration", 1))).label("verified_calls"),
+            func.count(case((Call.call_source_type == "manual_telephone_call", 1))).label("manual_calls"),
+            func.count(case((Call.call_source_type == "browser_microphone_test", 1))).label("mic_tests"),
+            func.count(case((reg_cond, 1))).label("registered_calls"),
+            func.count(case((Call.attendance_status == "missed", 1))).label("missed_calls"),
+            func.count(case((unreg_cond, 1))).label("unregistered_calls"),
+        )
+        .where(Call.branch_id.in_(b_ids))
+        .group_by(Call.branch_id)
+    )
+
+    reqs_agg_stmt = (
+        select(
+            MedicineRequest.branch_id,
+            func.count(MedicineRequest.id).label("total_requests"),
+            func.count(case((MedicineRequest.status.in_(OPEN_REQUEST_STATUSES), 1))).label("pending_requests"),
+            func.count(case((MedicineRequest.status.in_(("resolved", "closed")), 1))).label("resolved_requests"),
+        )
+        .where(MedicineRequest.branch_id.in_(b_ids))
+        .group_by(MedicineRequest.branch_id)
+    )
+
+    # Overdue follow-ups & open escalations represent current operational backlog (all-time)
+    fus_overdue_agg_stmt = (
+        select(FollowUp.branch_id, func.count(FollowUp.id))
+        .where(
+            FollowUp.branch_id.in_(b_ids),
+            FollowUp.status.in_(["pending", "overdue"]),
+            FollowUp.due_at < now,
+        )
+        .group_by(FollowUp.branch_id)
+    )
+    esc_open_agg_stmt = (
+        select(Escalation.branch_id, func.count(Escalation.id))
+        .where(
+            Escalation.branch_id.in_(b_ids),
+            Escalation.status != "resolved",
+        )
+        .group_by(Escalation.branch_id)
     )
 
     if date_from:
-        calls_stmt = calls_stmt.where(Call.started_at >= date_from)
-        reqs_stmt = reqs_stmt.where(MedicineRequest.created_at >= date_from)
+        calls_agg_stmt = calls_agg_stmt.where(Call.started_at >= date_from)
+        reqs_agg_stmt = reqs_agg_stmt.where(MedicineRequest.created_at >= date_from)
     if date_to:
-        calls_stmt = calls_stmt.where(Call.started_at <= date_to)
-        reqs_stmt = reqs_stmt.where(MedicineRequest.created_at <= date_to)
+        calls_agg_stmt = calls_agg_stmt.where(Call.started_at <= date_to)
+        reqs_agg_stmt = reqs_agg_stmt.where(MedicineRequest.created_at <= date_to)
 
-    calls = db.scalars(calls_stmt).all()
-    reqs = db.scalars(reqs_stmt).all()
-    fus_overdue = db.scalars(fus_overdue_stmt).all()
-    escs_open = db.scalars(esc_open_stmt).all()
+    calls_map = {row.branch_id: row for row in db.execute(calls_agg_stmt).all()}
+    reqs_map = {row.branch_id: row for row in db.execute(reqs_agg_stmt).all()}
+    fus_overdue_map = {bid: int(cnt) for bid, cnt in db.execute(fus_overdue_agg_stmt).all()}
+    esc_open_map = {bid: int(cnt) for bid, cnt in db.execute(esc_open_agg_stmt).all()}
 
     out: list[dict[str, Any]] = []
     for b in branches:
-        bc = [c for c in calls if c.branch_id == b.id]
-        br = [r for r in reqs if r.branch_id == b.id]
-        bf_overdue = [f for f in fus_overdue if f.branch_id == b.id]
-        be_open = [e for e in escs_open if e.branch_id == b.id]
+        c_row = calls_map.get(b.id)
+        verified_cnt = int(c_row.verified_calls) if c_row else 0
+        manual_cnt = int(c_row.manual_calls) if c_row else 0
+        mic_cnt = int(c_row.mic_tests) if c_row else 0
+        registered_cnt = int(c_row.registered_calls) if c_row else 0
+        missed_cnt = int(c_row.missed_calls) if c_row else 0
+        unreg_cnt = int(c_row.unregistered_calls) if c_row else 0
 
-        verified_calls = [c for c in bc if c.call_source_type == "verified_telephony_integration"]
-        manual_calls = [c for c in bc if c.call_source_type == "manual_telephone_call"]
-        mic_tests = [c for c in bc if c.call_source_type == "browser_microphone_test"]
-        registered = [
-            c
-            for c in (verified_calls + manual_calls)
-            if c.registration_status in ("registered", "completed")
-        ]
-        missed = [c for c in bc if c.attendance_status == "missed"]
-        unregistered = [c for c in bc if c.registration_status == "unregistered" or c.attendance_status == "unregistered"]
-        pending_reqs = [r for r in br if r.status in OPEN_REQUEST_STATUSES]
-        resolved_reqs = [r for r in br if r.status in ("resolved", "closed")]
+        r_row = reqs_map.get(b.id)
+        total_reqs = int(r_row.total_requests) if r_row else 0
+        pending_reqs = int(r_row.pending_requests) if r_row else 0
+        resolved_reqs = int(r_row.resolved_requests) if r_row else 0
 
-        total_phone_calls = len(verified_calls) + len(manual_calls)
-        reg_rate = round((len(registered) / total_phone_calls) * 100.0, 1) if total_phone_calls else None
+        total_phone_calls = verified_cnt + manual_cnt
+        reg_rate = round((registered_cnt / total_phone_calls) * 100.0, 1) if total_phone_calls else None
 
         out.append(
             {
@@ -236,26 +295,32 @@ def _compute_branch_metrics(
                 "city": b.city,
                 "zone_id": b.zone_id,
                 "zone_name": b.zone.name if b.zone else None,
-                "verified_telephony_calls": len(verified_calls),
-                "manual_telephone_calls": len(manual_calls),
-                "microphone_test_sessions": len(mic_tests),
-                "registered_calls": len(registered),
-                "missed_calls": len(missed),
-                "unregistered_calls": len(unregistered),
+                "verified_telephony_calls": verified_cnt,
+                "manual_telephone_calls": manual_cnt,
+                "microphone_test_sessions": mic_cnt,
+                "registered_calls": registered_cnt,
+                "missed_calls": missed_cnt,
+                "unregistered_calls": unreg_cnt,
                 "registration_rate_pct": reg_rate,
-                "total_requests": len(br),
-                "pending_requests": len(pending_reqs),
-                "resolved_requests": len(resolved_reqs),
-                "overdue_followups": len(bf_overdue),
-                "open_escalations": len(be_open),
+                "total_requests": total_reqs,
+                "pending_requests": pending_reqs,
+                "resolved_requests": resolved_reqs,
+                "overdue_followups": fus_overdue_map.get(b.id, 0),
+                "open_escalations": esc_open_map.get(b.id, 0),
             }
         )
     return out
 
 
 def _build_system_admin_summary(db: Session) -> dict[str, Any]:
-    total_users = db.scalar(select(func.count(User.id))) or 0
-    active_users = db.scalar(select(func.count(User.id)).where(User.is_active.is_(True))) or 0
+    user_counts = db.execute(
+        select(
+            func.count(User.id).label("total_users"),
+            func.count(case((User.is_active.is_(True), 1))).label("active_users"),
+        )
+    ).one()
+    total_users = int(user_counts.total_users or 0)
+    active_users = int(user_counts.active_users or 0)
     total_zones = db.scalar(select(func.count(Zone.id))) or 0
     total_branches = db.scalar(select(func.count(Branch.id))) or 0
 
@@ -266,22 +331,26 @@ def _build_system_admin_summary(db: Session) -> dict[str, Any]:
         if b.branch_manager_user_id:
             manager_counts[b.branch_manager_user_id] = manager_counts.get(b.branch_manager_user_id, 0) + 1
 
-    for b in branches:
-        ph_count = (
-            db.scalar(
-                select(func.count(Employee.id))
-                .join(User, User.id == Employee.user_id)
-                .join(UserRole, UserRole.user_id == User.id)
-                .join(Role, Role.id == UserRole.role_id)
-                .where(
-                    Employee.branch_id == b.id,
-                    Employee.is_active.is_(True),
-                    User.is_active.is_(True),
-                    Role.code == "pharmacist",
-                )
+    ph_counts: dict[int, int] = {}
+    if branches:
+        branch_ids = [b.id for b in branches]
+        ph_rows = db.execute(
+            select(Employee.branch_id, func.count(Employee.id))
+            .join(User, User.id == Employee.user_id)
+            .join(UserRole, UserRole.user_id == User.id)
+            .join(Role, Role.id == UserRole.role_id)
+            .where(
+                Employee.branch_id.in_(branch_ids),
+                Employee.is_active.is_(True),
+                User.is_active.is_(True),
+                Role.code == "pharmacist",
             )
-            or 0
-        )
+            .group_by(Employee.branch_id)
+        ).all()
+        ph_counts = {bid: int(cnt) for bid, cnt in ph_rows}
+
+    for b in branches:
+        ph_count = ph_counts.get(b.id, 0)
         if ph_count == 0:
             org_warnings.append(
                 {
@@ -389,58 +458,145 @@ def get_dashboard_overview(
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unauthorized branch.")
         target_branch_ids = {branch_id}
 
-    calls_stmt = select(Call).where(Call.started_at >= period_start)
-    reqs_stmt = select(MedicineRequest).where(MedicineRequest.created_at >= period_start)
-    fus_stmt = select(FollowUp)
-    esc_stmt = select(Escalation)
+    trend_days = min(days, 30)
+    trend_window_start = (now - timedelta(days=trend_days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    trend_effective_start = max(period_start, trend_window_start)
 
-    if ctx.scope_level == "self":
-        if ctx.employee_id is None:
-            calls, reqs, fus, escs = [], [], [], []
-        else:
-            calls = db.scalars(calls_stmt.where(Call.employee_id == ctx.employee_id)).all()
-            reqs = db.scalars(
-                reqs_stmt.where(
-                    or_(
-                        MedicineRequest.assigned_employee_id == ctx.employee_id,
-                        MedicineRequest.created_by_user_id == ctx.user.id,
-                    )
-                )
-            ).all()
-            fus = db.scalars(fus_stmt.where(FollowUp.assigned_employee_id == ctx.employee_id)).all()
-            escs = []
+    empty_scope = (ctx.scope_level == "self" and ctx.employee_id is None) or (
+        ctx.scope_level != "self" and not target_branch_ids
+    )
+
+    if empty_scope:
+        calls_today_cnt = 0
+        mic_tests_today_cnt = 0
+        phone_calls_cnt = 0
+        verified_calls_cnt = 0
+        mic_sessions_cnt = 0
+        registered_calls_cnt = 0
+        missed_calls_cnt = 0
+        unregistered_calls_cnt = 0
+        pending_reqs_cnt = 0
+        overdue_reqs_cnt = 0
+        resolved_reqs_cnt = 0
+        overdue_fus_cnt = 0
+        upcoming_fus_cnt = 0
+        open_escs_cnt = 0
+        trend_by_day: dict[str, tuple[int, int, int]] = {}
     else:
-        if not target_branch_ids:
-            calls, reqs, fus, escs = [], [], [], []
+        if ctx.scope_level == "self":
+            call_scope = Call.employee_id == ctx.employee_id
+            req_scope = or_(
+                MedicineRequest.assigned_employee_id == ctx.employee_id,
+                MedicineRequest.created_by_user_id == ctx.user.id,
+            )
+            fu_scope = FollowUp.assigned_employee_id == ctx.employee_id
+            esc_scope = None
         else:
-            calls = db.scalars(calls_stmt.where(Call.branch_id.in_(target_branch_ids))).all()
-            reqs = db.scalars(reqs_stmt.where(MedicineRequest.branch_id.in_(target_branch_ids))).all()
-            fus = db.scalars(fus_stmt.where(FollowUp.branch_id.in_(target_branch_ids))).all()
-            escs = db.scalars(esc_stmt.where(Escalation.branch_id.in_(target_branch_ids))).all()
+            call_scope = Call.branch_id.in_(target_branch_ids)
+            req_scope = MedicineRequest.branch_id.in_(target_branch_ids)
+            fu_scope = FollowUp.branch_id.in_(target_branch_ids)
+            esc_scope = Escalation.branch_id.in_(target_branch_ids)
 
-    phone_calls = [c for c in calls if c.call_source_type in OPERATIONAL_CALL_SOURCES]
-    verified_calls = [c for c in calls if c.call_source_type == "verified_telephony_integration"]
-    mic_sessions = [c for c in calls if c.call_source_type == "browser_microphone_test"]
+        is_phone = Call.call_source_type.in_(OPERATIONAL_CALL_SOURCES)
+        is_mic = Call.call_source_type == "browser_microphone_test"
+        calls_kpi_row = db.execute(
+            select(
+                func.count(case((and_(is_phone, Call.started_at >= today_start), 1))).label("calls_today"),
+                func.count(case((and_(is_mic, Call.started_at >= today_start), 1))).label("mic_tests_today"),
+                func.count(case((is_phone, 1))).label("phone_calls"),
+                func.count(case((Call.call_source_type == "verified_telephony_integration", 1))).label(
+                    "verified_calls"
+                ),
+                func.count(case((is_mic, 1))).label("mic_sessions"),
+                func.count(
+                    case((and_(is_phone, Call.registration_status.in_(("registered", "completed"))), 1))
+                ).label("registered_calls"),
+                func.count(case((and_(is_phone, Call.attendance_status == "missed"), 1))).label("missed_calls"),
+                func.count(
+                    case(
+                        (
+                            and_(
+                                is_phone,
+                                or_(
+                                    Call.registration_status == "unregistered",
+                                    Call.attendance_status == "unregistered",
+                                ),
+                            ),
+                            1,
+                        )
+                    )
+                ).label("unregistered_calls"),
+            ).where(Call.started_at >= period_start, call_scope)
+        ).one()
 
-    # Consistent rule (DEF-02 fixed): calls_today counts operational telephone calls only;
-    # microphone_tests_today is tracked separately so all KPIs reconcile.
-    calls_today = [c for c in phone_calls if c.started_at >= today_start]
-    mic_tests_today = [c for c in mic_sessions if c.started_at >= today_start]
+        calls_today_cnt = int(calls_kpi_row.calls_today or 0)
+        mic_tests_today_cnt = int(calls_kpi_row.mic_tests_today or 0)
+        phone_calls_cnt = int(calls_kpi_row.phone_calls or 0)
+        verified_calls_cnt = int(calls_kpi_row.verified_calls or 0)
+        mic_sessions_cnt = int(calls_kpi_row.mic_sessions or 0)
+        registered_calls_cnt = int(calls_kpi_row.registered_calls or 0)
+        missed_calls_cnt = int(calls_kpi_row.missed_calls or 0)
+        unregistered_calls_cnt = int(calls_kpi_row.unregistered_calls or 0)
 
-    registered_calls = [c for c in phone_calls if c.registration_status in ("registered", "completed")]
-    missed_calls = [c for c in phone_calls if c.attendance_status == "missed"]
-    unregistered_calls = [
-        c for c in phone_calls if c.registration_status == "unregistered" or c.attendance_status == "unregistered"
-    ]
+        utc_day_expr = func.date(func.timezone("UTC", Call.started_at))
+        trend_rows = db.execute(
+            select(
+                utc_day_expr.label("day"),
+                func.count(case((is_phone, 1))).label("telephone_calls"),
+                func.count(case((is_mic, 1))).label("microphone_tests"),
+                func.count(case((and_(is_phone, Call.attendance_status == "missed"), 1))).label("missed_calls"),
+            )
+            .where(Call.started_at >= trend_effective_start, call_scope)
+            .group_by(utc_day_expr)
+        ).all()
+        trend_by_day = {
+            r.day.strftime("%Y-%m-%d"): (int(r.telephone_calls or 0), int(r.microphone_tests or 0), int(r.missed_calls or 0))
+            for r in trend_rows
+            if r.day is not None
+        }
 
-    pending_reqs = [r for r in reqs if r.status in OPEN_REQUEST_STATUSES]
-    resolved_reqs = [r for r in reqs if r.status in ("resolved", "closed")]
-    overdue_reqs = [
-        r for r in pending_reqs if r.required_followup_at is not None and r.required_followup_at < now
-    ]
-    overdue_fus = [f for f in fus if f.status in ("pending", "overdue") and f.due_at < now]
-    upcoming_fus = [f for f in fus if f.status == "pending" and f.due_at >= now]
-    open_escs = [e for e in escs if e.status != "resolved"]
+        is_pending_req = MedicineRequest.status.in_(OPEN_REQUEST_STATUSES)
+        reqs_kpi_row = db.execute(
+            select(
+                func.count(case((is_pending_req, 1))).label("pending_reqs"),
+                func.count(
+                    case(
+                        (
+                            and_(
+                                is_pending_req,
+                                MedicineRequest.required_followup_at.is_not(None),
+                                MedicineRequest.required_followup_at < now,
+                            ),
+                            1,
+                        )
+                    )
+                ).label("overdue_reqs"),
+                func.count(case((MedicineRequest.status.in_(("resolved", "closed")), 1))).label("resolved_reqs"),
+            ).where(MedicineRequest.created_at >= period_start, req_scope)
+        ).one()
+        pending_reqs_cnt = int(reqs_kpi_row.pending_reqs or 0)
+        overdue_reqs_cnt = int(reqs_kpi_row.overdue_reqs or 0)
+        resolved_reqs_cnt = int(reqs_kpi_row.resolved_reqs or 0)
+
+        fus_kpi_row = db.execute(
+            select(
+                func.count(
+                    case((and_(FollowUp.status.in_(["pending", "overdue"]), FollowUp.due_at < now), 1))
+                ).label("overdue_fus"),
+                func.count(case((and_(FollowUp.status == "pending", FollowUp.due_at >= now), 1))).label(
+                    "upcoming_fus"
+                ),
+            ).where(fu_scope)
+        ).one()
+        overdue_fus_cnt = int(fus_kpi_row.overdue_fus or 0)
+        upcoming_fus_cnt = int(fus_kpi_row.upcoming_fus or 0)
+
+        if esc_scope is not None:
+            open_escs_cnt = (
+                db.scalar(select(func.count(Escalation.id)).where(Escalation.status != "resolved", esc_scope)) or 0
+            )
+        else:
+            open_escs_cnt = 0
 
     unread_notifications = (
         db.scalars(
@@ -451,22 +607,16 @@ def get_dashboard_overview(
         ).all()
     )
 
-    trend_days = min(days, 30)
     trend_7d: list[dict[str, Any]] = []
     for i in range(trend_days - 1, -1, -1):
-        day_start = (now - timedelta(days=i)).replace(hour=0, minute=0, second=0, microsecond=0)
-        day_end = day_start + timedelta(days=1)
-        day_calls = [c for c in calls if day_start <= c.started_at < day_end]
+        day_str = (now - timedelta(days=i)).strftime("%Y-%m-%d")
+        tel_cnt, mic_cnt, miss_cnt = trend_by_day.get(day_str, (0, 0, 0))
         trend_7d.append(
             {
-                "date": day_start.strftime("%Y-%m-%d"),
-                "telephone_calls": sum(1 for c in day_calls if c.call_source_type in OPERATIONAL_CALL_SOURCES),
-                "microphone_tests": sum(1 for c in day_calls if c.call_source_type == "browser_microphone_test"),
-                "missed_calls": sum(
-                    1
-                    for c in day_calls
-                    if c.call_source_type in OPERATIONAL_CALL_SOURCES and c.attendance_status == "missed"
-                ),
+                "date": day_str,
+                "telephone_calls": tel_cnt,
+                "microphone_tests": mic_cnt,
+                "missed_calls": miss_cnt,
             }
         )
 
@@ -544,31 +694,31 @@ def get_dashboard_overview(
         "view_role": ctx.primary_role,
         "scope_level": ctx.scope_level,
         "period_days": days,
-        "telephony_connected": len(verified_calls) > 0,
+        "telephony_connected": verified_calls_cnt > 0,
         "telephony_note": (
             "Verified PBX/SIP telephony integration is NOT CONFIGURED; answered/missed counts reflect "
             "manually registered telephone calls only. Browser microphone prototype sessions are reported separately."
-            if len(verified_calls) == 0
+            if verified_calls_cnt == 0
             else "Verified telephony data active."
         ),
         "kpis": {
-            "calls_today": len(calls_today),
-            "microphone_tests_today": len(mic_tests_today),
-            "telephone_calls_period": len(phone_calls),
-            "verified_telephony_calls": len(verified_calls),
-            "microphone_test_sessions": len(mic_sessions),
-            "registered_calls": len(registered_calls),
-            "missed_calls": len(missed_calls),
-            "unregistered_calls": len(unregistered_calls),
-            "registration_rate_pct": round((len(registered_calls) / len(phone_calls)) * 100.0, 1)
-            if phone_calls
+            "calls_today": calls_today_cnt,
+            "microphone_tests_today": mic_tests_today_cnt,
+            "telephone_calls_period": phone_calls_cnt,
+            "verified_telephony_calls": verified_calls_cnt,
+            "microphone_test_sessions": mic_sessions_cnt,
+            "registered_calls": registered_calls_cnt,
+            "missed_calls": missed_calls_cnt,
+            "unregistered_calls": unregistered_calls_cnt,
+            "registration_rate_pct": round((registered_calls_cnt / phone_calls_cnt) * 100.0, 1)
+            if phone_calls_cnt
             else None,
-            "pending_requests": len(pending_reqs),
-            "overdue_requests": len(overdue_reqs),
-            "resolved_requests": len(resolved_reqs),
-            "upcoming_followups": len(upcoming_fus),
-            "overdue_followups": len(overdue_fus),
-            "open_escalations": len(open_escs),
+            "pending_requests": pending_reqs_cnt,
+            "overdue_requests": overdue_reqs_cnt,
+            "resolved_requests": resolved_reqs_cnt,
+            "upcoming_followups": upcoming_fus_cnt,
+            "overdue_followups": overdue_fus_cnt,
+            "open_escalations": open_escs_cnt,
         },
         "trend_7d": trend_7d,
         "personal_performance": personal_performance,

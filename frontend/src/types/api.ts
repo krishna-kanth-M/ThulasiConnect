@@ -111,6 +111,8 @@ export interface CallOutcomeOut {
   is_active: boolean;
 }
 
+export type TranslationStatus = 'pending' | 'processing' | 'completed' | 'failed' | 'outdated';
+
 export interface TranscriptSegment {
   id?: number;
   sequence_index: number;
@@ -121,6 +123,74 @@ export interface TranscriptSegment {
   language: string | null;
   confidence: number | null;
   is_edited: boolean;
+  is_final?: boolean;
+  provider?: string;
+  model_used?: string | null;
+  translated_text_en?: string | null;
+  translation_status?: TranslationStatus | null;
+  translation_model?: string | null;
+  translation_error?: string | null;
+  translation_updated_at?: string | null;
+  latency_ms?: number;
+}
+
+export interface SegmentTranslateResponse {
+  translated_text_en: string | null;
+  translation_status: TranslationStatus;
+  translation_model: string | null;
+  detected_source_language: string | null;
+  translation_error: string | null;
+  translation_updated_at: string;
+  latency_ms: number;
+  segment_id: number | null;
+}
+
+export interface SpeechToTextStatus {
+  configured_provider: string;
+  active_provider: string;
+  display_name: string;
+  configured: boolean;
+  ready: boolean;
+  is_external_api?: boolean;
+  supports_streaming?: boolean;
+  supports_diarization?: boolean;
+  fallback_enabled: boolean;
+  fallback_provider?: string;
+  fallback_ready?: boolean;
+  model_identifier?: string | null;
+  message?: string | null;
+  engine?: string;
+  model_size?: string | null;
+  device?: string | null;
+  compute_type?: string | null;
+  vad_filter?: boolean | null;
+  audio_storage_enabled: boolean;
+  speaker_diarization_mode?: string;
+  supported_languages?: string[];
+}
+
+export interface TranscriptionStatusOut {
+  speech_to_text: SpeechToTextStatus;
+  local_llm: {
+    available: boolean;
+    configured_model: string;
+    endpoint: string;
+    status?: string;
+    message?: string;
+  };
+  supported_languages?: string[];
+  translation?: {
+    provider: string;
+    model: string;
+    target_language: string;
+    configured: boolean;
+  };
+  privacy_mode: {
+    audio_recording_storage: boolean;
+    audio_playback_available: boolean;
+    processing_mode: string;
+    external_stt_configured?: boolean;
+  };
 }
 
 export interface TranscriptOut {
@@ -136,6 +206,8 @@ export interface TranscriptOut {
   updated_at: string;
 }
 
+export type AudioInputType = 'laptop_builtin' | 'bluetooth_headset' | 'external_mic' | 'unspecified';
+
 export interface CallOut {
   id: number;
   call_reference: string;
@@ -148,6 +220,7 @@ export interface CallOut {
   customer_phone: string | null;
   call_direction: 'inbound' | 'outbound';
   call_source_type: 'browser_microphone_test' | 'manual_telephone_call' | 'verified_telephony_integration';
+  audio_input_type?: AudioInputType | null;
   attendance_status: string;
   registration_status: string;
   outcome_id: number | null;

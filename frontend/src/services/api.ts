@@ -1,7 +1,10 @@
 import { getMockResponse } from './mockData';
 
 const TOKEN_KEY = 'tc_access_token';
+const SESSION_NOTICE_KEY = 'tc_session_notice';
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
+export const UNAUTHORIZED_EVENT = 'tc:auth-unauthorized';
 
 export class ApiError extends Error {
   status: number;
@@ -12,6 +15,14 @@ export class ApiError extends Error {
     this.status = status;
     this.detail = detail;
   }
+}
+
+export interface LiveWsAuthPayload {
+  type: 'auth';
+  token: string;
+  language: string;
+  sample_rate: number;
+  speaker_label: string;
 }
 
 /**
@@ -26,30 +37,62 @@ export function isValidJwtFormat(token: string | null | undefined): boolean {
   return parts.every((part) => part.length > 0 && /^[a-zA-Z0-9_-]+$/.test(part));
 }
 
+function isJwtExpired(token: string): boolean {
+  try {
+    const payloadB64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = payloadB64.padEnd(payloadB64.length + ((4 - (payloadB64.length % 4)) % 4), '=');
+    const payload = JSON.parse(atob(padded)) as { exp?: number };
+    if (typeof payload.exp === 'number') {
+      return Date.now() >= payload.exp * 1000;
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+export function setSessionNotice(message: string | null): void {
+  if (!message) {
+    sessionStorage.removeItem(SESSION_NOTICE_KEY);
+  } else {
+    sessionStorage.setItem(SESSION_NOTICE_KEY, message);
+  }
+}
+
+export function consumeSessionNotice(): string | null {
+  const msg = sessionStorage.getItem(SESSION_NOTICE_KEY);
+  if (msg) {
+    sessionStorage.removeItem(SESSION_NOTICE_KEY);
+  }
+  return msg;
+}
+
 /**
- * Retrieves the stored JWT token.
- * If the stored token is missing, expired, or does not match a valid cryptographic JWT format,
- * it is immediately purged from both sessionStorage and localStorage.
+ * Retrieves the stored JWT token from tab-scoped sessionStorage.
+ * Legacy localStorage entries, malformed tokens, and expired JWTs are purged immediately.
  */
 export function getStoredToken(): string | null {
-  const token = sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
+  localStorage.removeItem(TOKEN_KEY);
+  const token = sessionStorage.getItem(TOKEN_KEY);
   if (!token) return null;
 
-  if (!isValidJwtFormat(token)) {
-    // Purge invalid, corrupted, or mock tokens immediately
+  if (!isValidJwtFormat(token) || isJwtExpired(token)) {
     sessionStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(TOKEN_KEY);
     return null;
   }
   return token;
 }
 
+/**
+ * Stores the JWT in sessionStorage (scoped to browser tab/session rather than persistent localStorage).
+ * Backend continues using Bearer tokens without breaking existing API/CORS contracts.
+ */
 export function setStoredToken(token: string | null): void {
-  if (!token || !isValidJwtFormat(token)) {
+  localStorage.removeItem(TOKEN_KEY);
+  if (!token || !isValidJwtFormat(token) || isJwtExpired(token)) {
     sessionStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(TOKEN_KEY);
   } else {
-    localStorage.setItem(TOKEN_KEY, token);
+    sessionStorage.setItem(TOKEN_KEY, token);
   }
 }
 
@@ -60,6 +103,35 @@ export function getWebSocketUrl(path: string): string {
   }
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${protocol}//${window.location.host}${path}`;
+}
+
+export function buildLiveTranscriptionWsUrl(): string {
+  return getWebSocketUrl('/api/ws/transcription/live');
+}
+
+export function createLiveWsAuthPayload(
+  token: string,
+  language: string,
+  sampleRate: number,
+  speakerLabel: string,
+): LiveWsAuthPayload {
+  return {
+    type: 'auth',
+    token,
+    language,
+    sample_rate: sampleRate,
+    speaker_label: speakerLabel,
+  };
+}
+
+function notifyUnauthorized(path: string, detail?: string): void {
+  if (path.startsWith('/api/auth/login') || path.startsWith('/api/auth/password-reset')) {
+    return;
+  }
+  setStoredToken(null);
+  const message = detail || 'Your session has expired or been signed out. Please sign in again.';
+  setSessionNotice(message);
+  window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT, { detail: { message } }));
 }
 
 export async function apiRequest<T>(
@@ -128,15 +200,22 @@ export async function apiRequest<T>(
       } catch {
         // ignore JSON parse error
       }
+      if (response.status === 401) {
+        notifyUnauthorized(path, detail);
+      }
       throw new ApiError(response.status, detail);
     }
 
     // Standard HTTP error codes without JSON body
     if (response.status === 401) {
+      notifyUnauthorized(path);
       throw new ApiError(401, 'Invalid email or password.');
     }
     if (response.status === 403) {
       throw new ApiError(403, 'Access denied. You do not have permission to access this resource.');
+    }
+    if (response.status === 429) {
+      throw new ApiError(429, 'Too many requests. Please wait a moment and try again.');
     }
     if (response.status === 404) {
       throw new ApiError(404, `Requested API endpoint not found: ${path}`);
@@ -196,5 +275,8 @@ export async function downloadCsvReport(path: string, fallbackFilename: string):
     return;
   }
 
+  if (response.status === 401) {
+    notifyUnauthorized(path);
+  }
   throw new ApiError(response.status, 'Unable to generate CSV export from the server.');
 }

@@ -23,6 +23,7 @@ class FollowUp(Base):
     __tablename__ = "follow_ups"
     __table_args__ = (
         Index("ix_followups_status_due", "status", "due_at"),
+        Index("ix_followups_branch_status_due", "branch_id", "status", "due_at"),
         Index("ix_followups_employee_status", "assigned_employee_id", "status"),
     )
 

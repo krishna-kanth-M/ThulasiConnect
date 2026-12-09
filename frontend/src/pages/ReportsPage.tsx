@@ -37,6 +37,7 @@ export function ReportsPage() {
   const { data: branches } = useQuery({
     queryKey: ['branches'],
     queryFn: () => apiRequest<BranchOut[]>('/api/branches'),
+    staleTime: 300_000,
   });
 
   const buildQuery = () => {

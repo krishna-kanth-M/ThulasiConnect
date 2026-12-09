@@ -4,9 +4,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from sqlalchemy import text
 
-from app.core.config import get_settings
+from app.core.config import get_settings, validate_production_security
 from app.core.database import SessionLocal
 from app.core.rbac import ensure_roles_and_permissions_seeded
 from app.routers import (
@@ -34,6 +35,7 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    validate_production_security(get_settings())
     # Ensure baseline reference metadata (roles, permissions, outcomes, integration stubs) exists
     db = SessionLocal()
     try:
@@ -61,6 +63,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,

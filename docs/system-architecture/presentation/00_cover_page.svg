@@ -1,0 +1,100 @@
+<svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+    
+  <defs>
+    <filter id="card-shadow" x="-3%" y="-3%" width="106%" height="108%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-navy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#1E3A8A"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#D97706"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#7C3AED"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+    <rect width="1920" height="1080" fill="#0F172A"/>
+    
+    <!-- Decorative background elements -->
+    <circle cx="1700" cy="200" r="400" fill="#1E293B" opacity="0.3"/>
+    <circle cx="200" cy="900" r="300" fill="#1E3A8A" opacity="0.2"/>
+    <rect x="0" y="0" width="1920" height="8" fill="#2563EB"/>
+    
+    <g transform="translate(140, 200)">
+      <rect x="0" y="0" width="180" height="36" rx="18" fill="#1E293B" stroke="#2563EB" stroke-width="1.5"/>
+      <text x="24" y="23" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#60A5FA" letter-spacing="1">ENTERPRISE SPECIFICATION</text>
+      
+      <text x="0" y="110" font-family="'Segoe UI', sans-serif" font-size="56" font-weight="800" fill="#FFFFFF" letter-spacing="-0.5">ThulasiConnect</text>
+      <text x="0" y="165" font-family="'Segoe UI', sans-serif" font-size="32" font-weight="400" fill="#93C5FD">System Architecture &amp; Process Design</text>
+      
+      <text x="0" y="240" font-family="'Segoe UI', sans-serif" font-size="18" font-weight="400" fill="#94A3B8" width="1200">
+        A comprehensive technical and operational blueprint for retail pharmacy call management,
+      </text>
+      <text x="0" y="270" font-family="'Segoe UI', sans-serif" font-size="18" font-weight="400" fill="#94A3B8">
+        real-time speech transcription, customer request tracking, and hierarchical SLA escalation governance.
+      </text>
+      
+      <!-- Key Metric Highlights -->
+      <g transform="translate(0, 340)">
+        <rect x="0" y="0" width="240" height="110" rx="10" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+        <text x="25" y="45" font-family="'Segoe UI', sans-serif" font-size="36" font-weight="800" fill="#2563EB">9 Layers</text>
+        <text x="25" y="75" font-family="'Segoe UI', sans-serif" font-size="14" font-weight="600" fill="#E2E8F0">SOA Reference Architecture</text>
+        <text x="25" y="95" font-family="'Segoe UI', sans-serif" font-size="12" fill="#94A3B8">Presentation to Cloud Infra</text>
+      </g>
+      
+      <g transform="translate(270, 340)">
+        <rect x="0" y="0" width="240" height="110" rx="10" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+        <text x="25" y="45" font-family="'Segoe UI', sans-serif" font-size="36" font-weight="800" fill="#059669">26 Tables</text>
+        <text x="25" y="75" font-family="'Segoe UI', sans-serif" font-size="14" font-weight="600" fill="#E2E8F0">PostgreSQL 16 Relational DB</text>
+        <text x="25" y="95" font-family="'Segoe UI', sans-serif" font-size="12" fill="#94A3B8">Strict FKs &amp; Alembic Migrations</text>
+      </g>
+      
+      <g transform="translate(540, 340)">
+        <rect x="0" y="0" width="240" height="110" rx="10" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+        <text x="25" y="45" font-family="'Segoe UI', sans-serif" font-size="36" font-weight="800" fill="#D97706">58+1 APIs</text>
+        <text x="25" y="75" font-family="'Segoe UI', sans-serif" font-size="14" font-weight="600" fill="#E2E8F0">REST + Live WebSocket</text>
+        <text x="25" y="95" font-family="'Segoe UI', sans-serif" font-size="12" fill="#94A3B8">13 Modular FastAPI Routers</text>
+      </g>
+      
+      <g transform="translate(810, 340)">
+        <rect x="0" y="0" width="240" height="110" rx="10" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+        <text x="25" y="45" font-family="'Segoe UI', sans-serif" font-size="36" font-weight="800" fill="#7C3AED">0 Bytes</text>
+        <text x="25" y="75" font-family="'Segoe UI', sans-serif" font-size="14" font-weight="600" fill="#E2E8F0">Audio Storage Proscription</text>
+        <text x="25" y="95" font-family="'Segoe UI', sans-serif" font-size="12" fill="#94A3B8">Volatile RAM Ring Buffer</text>
+      </g>
+      
+      <g transform="translate(1080, 340)">
+        <rect x="0" y="0" width="240" height="110" rx="10" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+        <text x="25" y="45" font-family="'Segoe UI', sans-serif" font-size="36" font-weight="800" fill="#0891B2">5 Roles</text>
+        <text x="25" y="75" font-family="'Segoe UI', sans-serif" font-size="14" font-weight="600" fill="#E2E8F0">RBAC Data Scoping</text>
+        <text x="25" y="95" font-family="'Segoe UI', sans-serif" font-size="12" fill="#94A3B8">self | branch | zone | org</text>
+      </g>
+
+      <!-- Document Index -->
+      <g transform="translate(0, 500)">
+        <text x="0" y="0" font-family="'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#60A5FA" letter-spacing="1">PRESENTATION PLATES INCLUDED IN THIS VOLUME:</text>
+        <text x="0" y="32" font-family="'Segoe UI', sans-serif" font-size="15" fill="#E2E8F0">Plate 01: High-Level 9-Tier System Architecture Model</text>
+        <text x="0" y="58" font-family="'Segoe UI', sans-serif" font-size="15" fill="#E2E8F0">Plate 02: End-to-End Operational Business Workflow (Customer Voice to Executive KPI)</text>
+        <text x="0" y="84" font-family="'Segoe UI', sans-serif" font-size="15" fill="#E2E8F0">Plate 03: Technical Application Architecture &amp; Subsystem Contracts</text>
+        <text x="0" y="110" font-family="'Segoe UI', sans-serif" font-size="15" fill="#E2E8F0">Plate 04: Database Architecture &amp; Entity-Relationship Diagram (26 Relational Tables)</text>
+        <text x="0" y="136" font-family="'Segoe UI', sans-serif" font-size="15" fill="#E2E8F0">Plate 05: Production Cloud Deployment Topology (Vercel Edge + Render Oregon VPC)</text>
+      </g>
+      
+      <!-- Metadata Footer -->
+      <g transform="translate(0, 710)">
+        <text x="0" y="0" font-family="'Segoe UI', sans-serif" font-size="13" fill="#64748B">Target Platform: Retail Pharmacy Networks (Thulasi Pharmacies)  •  Core Tech: React 18, FastAPI 0.115, PostgreSQL 16, Faster-Whisper Base INT8</text>
+        <text x="0" y="24" font-family="'Segoe UI', sans-serif" font-size="13" fill="#64748B">Author: Senior Software Architecture &amp; DevOps Team  •  Date: November 2026  •  Classification: Enterprise Technical Documentation</text>
+      </g>
+    </g>
+  </svg>

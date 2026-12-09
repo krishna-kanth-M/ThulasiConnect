@@ -1,9 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Save, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Languages, RefreshCw, Save, ShieldCheck } from 'lucide-react';
 import { apiRequest, ApiError } from '../services/api';
-import type { CallDetailOut, CallOutcomeOut, TranscriptSegment } from '../types/api';
+import type {
+  CallDetailOut,
+  CallOutcomeOut,
+  SegmentTranslateResponse,
+  TranscriptSegment,
+} from '../types/api';
+import {
+  formatLanguageLabel,
+  getTranslationStatusMeta,
+  needsEnglishTranslationUi,
+} from '../features/live-desk/translationUtils';
 import { useAuth } from '../features/authentication/AuthContext';
 import {
   Badge,
@@ -39,6 +49,7 @@ export function CallDetailPage() {
   const [outcomeCode, setOutcomeCode] = useState('');
   const [segments, setSegments] = useState<TranscriptSegment[]>([]);
   const [saving, setSaving] = useState(false);
+  const [retranslatingIdx, setRetranslatingIdx] = useState<number | null>(null);
 
   useEffect(() => {
     if (call) {
@@ -79,6 +90,70 @@ export function CallDetailPage() {
       notify(err instanceof ApiError ? err.detail : 'Failed to update call.', 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleRetranslateSegment = async (idx: number) => {
+    if (!call || !canEdit) return;
+    const seg = segments[idx];
+    if (!seg || !seg.text.trim()) return;
+    setRetranslatingIdx(idx);
+    try {
+      const savedOrig = call.transcript?.segments.find((s) => s.id === seg.id)?.text.trim();
+      let targetSegmentId = seg.id;
+      const cleanText = seg.text.trim();
+      if (!targetSegmentId || (savedOrig !== undefined && savedOrig !== cleanText)) {
+        const savedTr = await apiRequest<{ segments: TranscriptSegment[] }>(
+          `/api/calls/${call.id}/transcript`,
+          {
+            method: 'POST',
+            body: {
+              language_detected: call.transcript?.language_detected || call.detected_language || 'auto',
+              review_status: 'employee_edited',
+              segments: segments.map((s, sIdx) => ({ ...s, sequence_index: sIdx })),
+            },
+          },
+        );
+        targetSegmentId = savedTr.segments[idx]?.id ?? targetSegmentId;
+      }
+
+      const res = await apiRequest<SegmentTranslateResponse>('/api/transcription/translate', {
+        method: 'POST',
+        body: {
+          text: cleanText,
+          source_language: seg.language,
+          call_id: call.id,
+          segment_id: targetSegmentId,
+          sequence_index: idx,
+          expected_source_text: cleanText,
+        },
+      });
+      setSegments((prev) =>
+        prev.map((s, i) =>
+          i === idx
+            ? {
+                ...s,
+                id: targetSegmentId ?? s.id,
+                language: res.detected_source_language || s.language,
+                translated_text_en: res.translated_text_en,
+                translation_status: res.translation_status,
+                translation_model: res.translation_model,
+                translation_error: res.translation_error,
+                translation_updated_at: res.translation_updated_at,
+              }
+            : s,
+        ),
+      );
+      if (res.translation_status === 'completed') {
+        notify('English translation updated without changing original transcript.');
+      } else {
+        notify(res.translation_error || 'Translation retry failed.', 'error');
+      }
+      await queryClient.invalidateQueries({ queryKey: ['calls', id] });
+    } catch (err) {
+      notify(err instanceof ApiError ? err.detail : 'Failed to regenerate translation.', 'error');
+    } finally {
+      setRetranslatingIdx(null);
     }
   };
 
@@ -224,31 +299,110 @@ export function CallDetailPage() {
             />
           ) : (
             <div className="space-y-2.5">
-              {segments.map((seg, idx) => (
-                <div key={idx} className="rounded-lg border border-[#DBE2EF] bg-[#F9F7F7] p-3 text-xs">
-                  <div className="mb-1 flex items-center justify-between text-[11px] text-[#112D4E]/65">
-                    <div className="flex items-center gap-2">
-                      <Badge tone="navy">{seg.speaker_label}</Badge>
-                      <span className="font-mono">
-                        {seg.start_seconds.toFixed(1)}s – {seg.end_seconds.toFixed(1)}s
-                      </span>
+              {segments.map((seg, idx) => {
+                const showTranslationBox =
+                  needsEnglishTranslationUi(seg.text, seg.language) ||
+                  Boolean(seg.translated_text_en) ||
+                  seg.translation_status === 'failed' ||
+                  seg.translation_status === 'outdated' ||
+                  seg.translation_status === 'pending' ||
+                  seg.translation_status === 'processing';
+                const trMeta = getTranslationStatusMeta(seg.translation_status);
+
+                return (
+                  <div key={idx} className="rounded-lg border border-[#DBE2EF] bg-[#F9F7F7] p-3 text-xs">
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#112D4E]/65">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone="navy">{seg.speaker_label}</Badge>
+                        <span className="font-mono">
+                          {seg.start_seconds.toFixed(1)}s – {seg.end_seconds.toFixed(1)}s
+                        </span>
+                        <Badge tone="blue">Language: {formatLanguageLabel(seg.language)}</Badge>
+                      </div>
+                      {seg.confidence !== null && <span>Conf: {Math.round(seg.confidence * 100)}%</span>}
                     </div>
-                    {seg.confidence !== null && <span>Conf: {Math.round(seg.confidence * 100)}%</span>}
+                    <div className="mt-1">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-[#112D4E]/55">
+                        Original
+                      </span>
+                      <textarea
+                        rows={2}
+                        disabled={!canEdit}
+                        value={seg.text}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setSegments((prev) =>
+                            prev.map((s, i) => {
+                              if (i !== idx) return s;
+                              const markOutdated =
+                                Boolean(s.translated_text_en) ||
+                                (s.translation_status !== undefined &&
+                                  s.translation_status !== null);
+                              return {
+                                ...s,
+                                text: val,
+                                is_edited: true,
+                                translation_status: markOutdated ? 'outdated' : s.translation_status,
+                              };
+                            }),
+                          );
+                        }}
+                        className="mt-0.5 w-full rounded border border-[#DBE2EF] bg-white p-2 text-xs text-[#112D4E]"
+                      />
+                    </div>
+                    {showTranslationBox && (
+                      <div className="mt-2 rounded-md border border-[#E4E9F0] bg-white p-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#17365D]">
+                            <Languages className="h-3.5 w-3.5 text-[#2F6BBA]" />
+                            <span>English</span>
+                            <Badge tone={trMeta.tone}>{trMeta.label}</Badge>
+                          </div>
+                          {canEdit &&
+                            (seg.translation_status === 'failed' ||
+                              seg.translation_status === 'outdated' ||
+                              (!seg.translated_text_en && seg.translation_status === 'pending')) && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                type="button"
+                                disabled={retranslatingIdx === idx}
+                                onClick={() => void handleRetranslateSegment(idx)}
+                                className="h-6 px-2 py-0 text-[11px]"
+                              >
+                                <RefreshCw className="h-3 w-3" />
+                                {retranslatingIdx === idx
+                                  ? 'Translating...'
+                                  : seg.translation_status === 'outdated'
+                                    ? 'Regenerate'
+                                    : 'Retry'}
+                              </Button>
+                            )}
+                        </div>
+                        {seg.translated_text_en ? (
+                          <p
+                            className={`mt-1 text-xs ${
+                              seg.translation_status === 'outdated'
+                                ? 'text-[#112D4E]/60 line-through'
+                                : 'text-[#112D4E]'
+                            }`}
+                          >
+                            {seg.translated_text_en}
+                          </p>
+                        ) : seg.translation_status === 'failed' ? (
+                          <p className="mt-1 text-[11px] text-[#C74646]">
+                            {seg.translation_error || 'Translation unavailable.'}
+                          </p>
+                        ) : (
+                          <p className="mt-1 text-[11px] italic text-[#112D4E]/60">
+                            English translation pending.
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <textarea
-                    rows={2}
-                    disabled={!canEdit}
-                    value={seg.text}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setSegments((prev) =>
-                        prev.map((s, i) => (i === idx ? { ...s, text: val, is_edited: true } : s)),
-                      );
-                    }}
-                    className="w-full rounded border border-[#DBE2EF] bg-white p-2 text-xs text-[#112D4E]"
-                  />
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </Card>

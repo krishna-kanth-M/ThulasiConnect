@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import write_audit_log
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.rate_limit import auth_rate_limiter
 from app.core.rbac import (
     AuthContext,
     get_current_user,
@@ -63,11 +64,46 @@ def build_user_summary(ctx: AuthContext) -> UserSummary:
 
 @router.post("/login", response_model=LoginResponse)
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)) -> LoginResponse:
+    settings = get_settings()
     email_norm = payload.email.strip().lower()
+    ip_addr = request.client.host if request.client else "unknown"
+    rate_key_acct = f"login:{ip_addr}:{email_norm}"
+    rate_key_ip = f"login_ip:{ip_addr}"
+
+    if settings.rate_limit_enabled:
+        allowed_acct, retry_acct = auth_rate_limiter.check_allowed(
+            rate_key_acct,
+            max_attempts=settings.login_rate_limit_max_attempts,
+            window_seconds=settings.login_rate_limit_window_seconds,
+        )
+        allowed_ip, retry_ip = auth_rate_limiter.check_allowed(
+            rate_key_ip,
+            max_attempts=settings.login_rate_limit_max_attempts * 3,
+            window_seconds=settings.login_rate_limit_window_seconds,
+        )
+        if not allowed_acct or not allowed_ip:
+            retry_after = max(retry_acct, retry_ip)
+            write_audit_log(
+                db,
+                action="auth.login_rate_limited",
+                entity_type="user",
+                actor_email=email_norm,
+                details={"retry_after_seconds": retry_after},
+                ip_address=ip_addr,
+            )
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many failed login attempts. Please wait before trying again.",
+                headers={"Retry-After": str(retry_after)},
+            )
+
     user_id = db.scalar(select(User.id).where(User.email == email_norm))
-    ip_addr = request.client.host if request.client else None
 
     if user_id is None:
+        if settings.rate_limit_enabled:
+            auth_rate_limiter.record_failure(rate_key_acct, window_seconds=settings.login_rate_limit_window_seconds)
+            auth_rate_limiter.record_failure(rate_key_ip, window_seconds=settings.login_rate_limit_window_seconds)
         write_audit_log(
             db,
             action="auth.login_failed",
@@ -81,6 +117,9 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
 
     user = load_user_with_rbac(db, user_id)
     if not user or not verify_password(payload.password, user.password_hash):
+        if settings.rate_limit_enabled:
+            auth_rate_limiter.record_failure(rate_key_acct, window_seconds=settings.login_rate_limit_window_seconds)
+            auth_rate_limiter.record_failure(rate_key_ip, window_seconds=settings.login_rate_limit_window_seconds)
         write_audit_log(
             db,
             action="auth.login_failed",
@@ -107,11 +146,29 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
         db.commit()
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Your account has been deactivated. Please contact your System Administrator.",
+            detail="Your account has been deactivated. Please contact the Owner.",
         )
 
+    try:
+        ctx = resolve_auth_context(db, user)
+    except HTTPException as exc:
+        write_audit_log(
+            db,
+            action="auth.login_blocked_role",
+            entity_type="user",
+            entity_id=user.id,
+            actor_user_id=user.id,
+            actor_email=user.email,
+            details={"reason": exc.detail},
+            ip_address=ip_addr,
+        )
+        db.commit()
+        raise
+
+    if settings.rate_limit_enabled:
+        auth_rate_limiter.reset(rate_key_acct)
+
     user.last_login_at = datetime.now(UTC)
-    ctx = resolve_auth_context(db, user)
     token, jti, expires_at = create_access_token(
         subject=str(user.id),
         roles=sorted(ctx.roles),
@@ -207,6 +264,22 @@ def request_password_reset(
     """
     settings = get_settings()
     email_norm = payload.email.strip().lower()
+    ip_addr = request.client.host if request.client else "unknown"
+    reset_key = f"reset:{ip_addr}"
+    if settings.rate_limit_enabled:
+        allowed, retry_after = auth_rate_limiter.check_allowed(
+            reset_key,
+            max_attempts=settings.reset_rate_limit_max_attempts,
+            window_seconds=settings.reset_rate_limit_window_seconds,
+        )
+        if not allowed:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many password reset requests. Please try again later.",
+                headers={"Retry-After": str(retry_after)},
+            )
+        auth_rate_limiter.record_failure(reset_key, window_seconds=settings.reset_rate_limit_window_seconds)
+
     user = db.scalar(select(User).where(User.email == email_norm, User.is_active.is_(True)))
     dev_token: str | None = None
 

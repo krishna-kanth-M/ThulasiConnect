@@ -11,7 +11,7 @@ Browser (React 19 + TypeScript + Vite + Tailwind CSS v4 + TanStack Query)
    │                                              ├── Routers: auth, users, organization, customers, calls, transcription,
    │                                              │            requests, followups, dashboard, notifications, reports, integrations
    │                                              ├── Services:
-   │                                              │     ├── TranscriptionService (Faster-Whisper CPU INT8, RAM-only)
+   │                                              │     ├── TranscriptionService (Provider Abstraction: FasterWhisperProvider + IndiaSpeaksProvider placeholder, RAM-only)
    │                                              │     ├── AIExtractionService (Local Ollama Qwen 2.5 1.5B + fallback)
    │                                              │     ├── EscalationService (Deduplicated hierarchical reminders)
    │                                              │     ├── ShopAidAdapter (Read-only, Disconnected + CSV fallback)
@@ -27,7 +27,7 @@ Browser (React 19 + TypeScript + Vite + Tailwind CSS v4 + TanStack Query)
 | Layer | Directory | Responsibility |
 |---|---|---|
 | Frontend SPA | `frontend/src/` | Role-aware UI, Live Call Desk (Web Audio API 16 kHz PCM capture), TanStack Query state, Recharts dashboards |
-| Backend API | `backend/app/` | FastAPI REST & WebSocket endpoints, backend-enforced RBAC, transactional persistence, CSV exports |
+| Backend API | `backend/app/` | FastAPI REST & WebSocket endpoints, provider-based STT abstraction (`services/transcription/`), backend-enforced RBAC, transactional persistence, CSV exports |
 | Migrations | `backend/alembic/` | Versioned PostgreSQL DDL schema management |
 | Local Models | `ai-services/models/` | Cached Faster-Whisper `base` model (`download_root="ai-services/models"`) |
 | Test Suites | `tests/` & `frontend/e2e/` | Preserved microphone/sample scripts, Pytest API/RBAC/AI/WS suite, Playwright Chromium E2E suite |

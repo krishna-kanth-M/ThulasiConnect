@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Edit2, Plus, Search, UserRound } from 'lucide-react';
 import { apiRequest, ApiError } from '../services/api';
 import { useAuth } from '../features/authentication/AuthContext';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import type { BranchOut, CustomerOut } from '../types/api';
 import {
   Badge,
@@ -35,18 +36,21 @@ export function CustomersPage() {
 
   const canWrite = hasPermission('customers:write');
 
+  const debouncedSearch = useDebouncedValue(search, 300);
+
   const params = new URLSearchParams();
-  if (search.trim()) params.set('search', search.trim());
+  if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim());
   if (branchFilter) params.set('branch_id', branchFilter);
 
   const { data: customers, isLoading, error, refetch } = useQuery({
-    queryKey: ['customers', search, branchFilter],
+    queryKey: ['customers', debouncedSearch, branchFilter],
     queryFn: () => apiRequest<CustomerOut[]>(`/api/customers?${params.toString()}`),
   });
 
   const { data: branches } = useQuery({
     queryKey: ['branches'],
     queryFn: () => apiRequest<BranchOut[]>('/api/branches'),
+    staleTime: 300_000,
   });
 
   const openCreate = () => {

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.audit import write_audit_log
 from app.core.database import get_db
@@ -105,8 +105,8 @@ def _load_request(db: Session, request_id: int) -> MedicineRequest | None:
             joinedload(MedicineRequest.branch),
             joinedload(MedicineRequest.call),
             joinedload(MedicineRequest.assigned_employee).joinedload(Employee.user),
-            joinedload(MedicineRequest.items),
-            joinedload(MedicineRequest.status_history).joinedload(RequestStatusHistory.changed_by),
+            selectinload(MedicineRequest.items),
+            selectinload(MedicineRequest.status_history).joinedload(RequestStatusHistory.changed_by),
         )
         .where(MedicineRequest.id == request_id)
     )
@@ -122,6 +122,7 @@ def list_requests(
     assigned_employee_id: int | None = Query(default=None),
     call_id: int | None = Query(default=None),
     limit: int = Query(default=100, ge=1, le=300),
+    offset: int = Query(default=0, ge=0),
     ctx: AuthContext = Depends(
         require_permissions("requests:read_own", "requests:read_branch", "requests:read_zone", "requests:read_org")
     ),
@@ -133,8 +134,8 @@ def list_requests(
             joinedload(MedicineRequest.branch),
             joinedload(MedicineRequest.call),
             joinedload(MedicineRequest.assigned_employee).joinedload(Employee.user),
-            joinedload(MedicineRequest.items),
-            joinedload(MedicineRequest.status_history).joinedload(RequestStatusHistory.changed_by),
+            selectinload(MedicineRequest.items),
+            selectinload(MedicineRequest.status_history).joinedload(RequestStatusHistory.changed_by),
         )
         .order_by(MedicineRequest.created_at.desc())
     )
@@ -178,7 +179,7 @@ def list_requests(
             )
         )
 
-    rows = db.scalars(stmt.limit(limit)).unique().all()
+    rows = db.scalars(stmt.offset(offset).limit(limit)).unique().all()
     return [_serialize_request(r) for r in rows]
 
 

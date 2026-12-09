@@ -10,161 +10,169 @@ async function signIn(page: any, email: string) {
   await page.waitForURL('/');
 }
 
-test('1. unauthenticated redirect and invalid login rejection', async ({ page }) => {
+test('1. unauthenticated redirect, 3-role login screen (no System Admin quick-login), and rejection checks', async ({
+  page,
+}) => {
   await page.goto('/calls');
   await page.waitForURL('/login');
+
+  // Verify System Admin quick-login button is removed and only 3 Core Roles exist
+  await expect(page.getByText('3 Core Roles')).toBeVisible();
+  await expect(page.getByRole('button', { name: /System Admin/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Pharmacist/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Branch Manager/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Owner/i })).toBeVisible();
+
+  // Disabled/legacy system_admin login is rejected by backend
   await page.fill('#login-email', 'admin@thulasipharmacy.local');
+  await page.fill('#login-password', DEV_PASSWORD);
+  await page.click('button[type="submit"]');
+  await expect(page.locator('form').locator('..')).toContainText(/not authorized|inactive|invalid|credentials/i);
+
+  // Invalid credentials error
+  await page.fill('#login-email', 'pharmacist.rspuram@thulasipharmacy.local');
   await page.fill('#login-password', 'InvalidPass999');
   await page.click('button[type="submit"]');
   await expect(page.getByText('Invalid email or password.')).toBeVisible();
 });
 
-test('2. pharmacist full journey: dashboard, live call desk, customers, calls+filters, requests+item edit, followups', async ({
+test('2. pharmacist journey: dashboard, sessionStorage JWT, live call desk WS first-frame auth check, customers, calls, requests, followups', async ({
   page,
 }) => {
   await signIn(page, 'pharmacist.rspuram@thulasipharmacy.local');
 
-  // Role-aware navigation & reconciled KPIs
+  // Token stored in sessionStorage and purged from localStorage
+  const tokenCheck = await page.evaluate(() => ({
+    sessionToken: Boolean(sessionStorage.getItem('tc_access_token')),
+    localToken: localStorage.getItem('tc_access_token'),
+  }));
+  expect(tokenCheck.sessionToken).toBe(true);
+  expect(tokenCheck.localToken).toBeNull();
+
+  // Role-aware Pharmacist dashboard & sidebar navigation
   await expect(page.getByRole('heading', { name: /Pharmacist Operational Dashboard/i })).toBeVisible();
-  await expect(page.getByText('Phone Calls Today')).toBeVisible();
+  await expect(page.getByText("Today's Interactions")).toBeVisible();
+  await expect(page.getByText('Recent Saved Interactions')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Live Call Desk', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Customers', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Administration' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Reports' })).toHaveCount(0);
 
-  // Live Call Desk 3-panel + customer autocomplete + reset button + zero audio playback
-  await page.getByRole('link', { name: 'Live Call Desk', exact: true }).click();
+  // Live Call Desk renders without audio playback
+  await page.getByRole('navigation').getByRole('link', { name: 'Live Call Desk', exact: true }).click();
   await expect(page.getByText('1. Call Registration & Customer')).toBeVisible();
-  await expect(page.getByText('2. Live Transcription (Faster-Whisper CPU INT8)')).toBeVisible();
   await expect(page.getByText('3. Customer Requirements & Confirmation')).toBeVisible();
   await expect(page.getByRole('button', { name: /Start Next Call/i })).toBeVisible();
   await expect(page.locator('audio')).toHaveCount(0);
 
+  // Verify WebSocket first-frame auth handshake without ?token= query parameter
+  const wsReady = await page.evaluate(async () => {
+    const token = sessionStorage.getItem('tc_access_token');
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${proto}//${window.location.host}/api/ws/transcription/live`;
+    return await new Promise<string>((resolve) => {
+      const ws = new WebSocket(wsUrl);
+      const timer = setTimeout(() => {
+        ws.close();
+        resolve('timeout');
+      }, 4000);
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ type: 'auth', token, language: 'auto', sample_rate: 16000, speaker_label: 'Customer' }));
+      };
+      ws.onmessage = (ev) => {
+        clearTimeout(timer);
+        const msg = JSON.parse(ev.data);
+        ws.close();
+        resolve(msg.type);
+      };
+      ws.onerror = () => {
+        clearTimeout(timer);
+        resolve('error');
+      };
+    });
+  });
+  expect(wsReady).toBe('ready');
+
   // Customer Directory (/customers)
-  await page.getByRole('link', { name: 'Customers', exact: true }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Customers', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Customer Directory' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Register Customer' })).toBeVisible();
 
-  // Calls page (date/employee/outcome filters) & Call Detail (linked operational records + no audio)
-  await page.getByRole('link', { name: 'Calls', exact: true }).click();
+  // Calls page & Call Detail
+  await page.getByRole('navigation').getByRole('link', { name: 'Calls', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Call Management' })).toBeVisible();
-  await expect(page.getByLabel('From Date')).toBeVisible();
-  await expect(page.getByLabel('Employee Filter')).toBeVisible();
-  await expect(page.getByLabel('Call Outcome Filter')).toBeVisible();
   await page.locator('table').getByRole('link', { name: 'View', exact: true }).first().click();
   await expect(page.getByText('No Audio Stored')).toBeVisible();
-  await expect(page.getByText('Linked Operational Records')).toBeVisible();
   await expect(page.locator('audio')).toHaveCount(0);
 
-  // Customer Requests (post-creation item editing visible inside Manage modal)
-  await page.getByRole('link', { name: 'Customer Requests' }).click();
-  await expect(page.getByRole('heading', { name: 'Customer & Medicine Requests' })).toBeVisible();
-  await page.getByRole('button', { name: 'Manage' }).first().click();
-  await expect(page.getByText('Edit Medicine Items')).toBeVisible();
-  await page.getByLabel('Close modal').click();
+  // Medicine Requests
+  await page.getByRole('navigation').getByRole('link', { name: 'Medicine Requests', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Medicine Requests' })).toBeVisible();
 
-  // Follow-ups: Pharmacist CANNOT see management-only "Run Escalation Check Now" button (DEF-08 fix)
-  await page.getByRole('link', { name: 'Follow-ups' }).click();
-  await expect(page.getByRole('heading', { name: 'Follow-ups, Reminders & Escalations' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Run Escalation Check Now/i })).toHaveCount(0);
+  // Follow-ups: Pharmacist CANNOT see management-only "Run Escalation Check" button
+  await page.getByRole('navigation').getByRole('link', { name: 'Follow-ups', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Follow-ups & Escalations' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Run Escalation Check/i })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Sign Out' }).click();
   await page.waitForURL('/login');
 });
 
-test('3. branch manager journey: supervision dashboard, escalations, staffing warnings, reports CSV', async ({
+test('3. branch manager journey: supervision dashboard, pharmacist activity, escalations, staffing warnings, reports CSV', async ({
   page,
 }) => {
   await signIn(page, 'manager.rspuram@thulasipharmacy.local');
+
   await expect(page.getByRole('heading', { name: /Branch Supervision Dashboard/i })).toBeVisible();
+  await expect(page.getByText('Pharmacist Activity & Workload')).toBeVisible();
+  await expect(page.getByText('Recent Branch Interactions')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Live Call Desk', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Administration' })).toHaveCount(0);
 
-  // Follow-ups & Escalations: Branch manager CAN run escalation check & reassign
-  await page.getByRole('link', { name: 'Follow-ups' }).click();
-  await expect(page.getByRole('button', { name: /Run Escalation Check Now/i })).toBeVisible();
+  // Branch manager CAN run escalation check
+  await page.getByRole('navigation').getByRole('link', { name: 'Follow-ups', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Run Escalation Check/i })).toBeVisible();
 
-  // Branches page surfaces Gandhipuram 0-pharmacist staffing warning
-  await page.getByRole('link', { name: 'Branches' }).click();
+  // Branches page scoped cleanly to RS Puram
+  await page.getByRole('navigation').getByRole('link', { name: 'Branches', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Branch Directory & Operational Supervision' })).toBeVisible();
-  await expect(page.getByText(/No active pharmacists assigned/i)).toBeVisible();
+  await expect(page.getByRole('heading', { name: /RS Puram/i })).toBeVisible();
 
   // Reports & CSV export
-  await page.getByRole('link', { name: 'Reports' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Reports', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Export CSV' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign Out' }).click();
   await page.waitForURL('/login');
 });
 
-test('4. zonal manager & owner journeys: hierarchical dashboards and read-only follow-up guard', async ({
+test('4. owner journey: multi-branch supervision, admin & health summary, and strict live-call/mic restriction', async ({
   page,
 }) => {
-  // Zonal Manager (West)
-  await signIn(page, 'zonal.west@thulasipharmacy.local');
-  await expect(page.getByRole('heading', { name: /Zonal Supervision Dashboard/i })).toBeVisible();
-  await page.getByRole('link', { name: 'Zones', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Zones & Regional Supervision' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: /West Tamil Nadu Zone/i })).toBeVisible();
-  await expect(page.getByText('South Tamil Nadu Zone')).toHaveCount(0);
-
-  // DEF-06 fix: read-only Zonal Manager must NOT see Complete button on follow-ups
-  await page.getByRole('link', { name: 'Follow-ups' }).click();
-  await expect(page.getByRole('button', { name: 'Complete', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Sign Out' }).click();
-  await page.waitForURL('/login');
-
-  // Owner
   await signIn(page, 'owner@thulasipharmacy.local');
-  await expect(page.getByRole('heading', { name: /Executive Organization Dashboard/i })).toBeVisible();
-  await expect(page.getByText('Zone-Level Executive Summary')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Administration' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Sign Out' }).click();
-  await page.waitForURL('/login');
-});
 
-test('5. system administrator journey: dedicated admin dashboard, user edit, role permissions, integrations, zones edit, audit filters', async ({
-  page,
-}) => {
-  await signIn(page, 'admin@thulasipharmacy.local');
+  // Owner dashboard shows cross-branch + employee + administration summary
+  await expect(page.getByRole('heading', { name: /Owner Organization Dashboard/i })).toBeVisible();
+  await expect(page.getByText('Branch Comparison Summary')).toBeVisible();
+  await expect(page.getByText('Employee & Branch Overview')).toBeVisible();
+  await expect(page.getByText('Administration & System Supervision')).toBeVisible();
 
-  // Dedicated System Admin Dashboard
-  await expect(page.getByText('Background Escalation Scheduler')).toBeVisible();
-  await expect(page.getByText('RUNNING', { exact: true })).toBeVisible();
-  await expect(page.getByText('Organization Staffing & Integrity Warnings')).toBeVisible();
+  // Owner MUST NOT see Live Call Desk or Start / Log Call controls anywhere
+  await expect(page.getByRole('link', { name: 'Live Call Desk', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Start \/ Log Call/i })).toHaveCount(0);
 
-  // Administration Tabs
-  await page.getByRole('link', { name: 'Administration', exact: true }).click();
+  // Direct navigation to /live-call must redirect back to /
+  await page.goto('/live-call');
+  await page.waitForURL('/');
+  await expect(page.getByRole('heading', { name: /Owner Organization Dashboard/i })).toBeVisible();
+
+  // Owner CAN access Administration & System Health
+  await page.getByRole('navigation').getByRole('link', { name: 'Administration', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'System Administration' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Edit', exact: true }).first()).toBeVisible();
 
-  // Roles & Permissions interactive editor
-  await page.getByRole('button', { name: /Roles & Permissions/i }).click();
-  await page.getByRole('button', { name: /Edit Permissions/i }).first().click();
-  await expect(page.getByRole('button', { name: 'Save Role Permissions' })).toBeVisible();
-  await page.getByLabel('Close modal').click();
-
-  // Integrations (ShopAid + Telephony + Notification Delivery Channels + Configure Adapter)
-  await page.getByRole('button', { name: /Integrations/i }).click();
-  await expect(page.getByText(/ShopAid Inventory Software/i)).toBeVisible();
-  await expect(page.getByText(/Pharmacy Telephony/i)).toBeVisible();
-  await expect(page.getByText(/Notification Delivery Channels/i)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Configure Adapter' }).first()).toBeVisible();
-
-  // Audit Logs filters
-  await page.getByRole('button', { name: /Audit Logs/i }).click();
-  await expect(page.getByLabel('Entity Type Filter')).toBeVisible();
-  await expect(page.getByText('auth.login_success').first()).toBeVisible();
-
-  // Zones Edit modal
-  await page.getByRole('link', { name: 'Zones', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Edit Zone' }).first()).toBeVisible();
-
-  // Live System Health Dashboard (System Administrator only)
-  await page.getByRole('link', { name: 'System Health', exact: true }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'System Health', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'System Health & Integration Diagnostics' })).toBeVisible();
   await expect(page.getByText('PostgreSQL Database')).toBeVisible();
-  await expect(page.getByText('Local Ollama Service')).toBeVisible();
-  await expect(page.getByText('Faster-Whisper Speech-to-Text')).toBeVisible();
-  await expect(page.getByText('Telephony / PBX / SIP Integration')).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign Out' }).click();
   await page.waitForURL('/login');

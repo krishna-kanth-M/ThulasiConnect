@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Cpu, KeyRound, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../features/authentication/AuthContext';
 import { apiRequest, ApiError } from '../services/api';
+import type { TranscriptionStatusOut } from '../types/api';
 import { Badge, Button, Card, inputClass, PageHeader, useToast } from '../components/ui';
 
 export function SettingsPage() {
@@ -14,7 +15,7 @@ export function SettingsPage() {
 
   const { data: aiStatus } = useQuery({
     queryKey: ['transcription', 'status'],
-    queryFn: () => apiRequest<any>('/api/transcription/status'),
+    queryFn: () => apiRequest<TranscriptionStatusOut>('/api/transcription/status'),
   });
 
   const handleChangePassword = async (e: React.FormEvent) => {
@@ -53,8 +54,8 @@ export function SettingsPage() {
             <div>Email: <strong>{user?.email}</strong></div>
             <div>Primary Role: <Badge tone="navy">{user?.primary_role}</Badge></div>
             <div>Data Scope: <Badge tone="blue">{user?.scope_level}</Badge></div>
-            <div>Branch: <strong>{user?.branch_name || 'Organization / Zonal Scope'}</strong></div>
-            <div>Zone: <strong>{user?.zone_name || 'Organization Scope'}</strong></div>
+            <div>Branch: <strong>{user?.branch_name || 'All Branches'}</strong></div>
+            <div>Region: <strong>{user?.zone_name || 'Multi-Branch Scope'}</strong></div>
           </div>
 
           <form onSubmit={handleChangePassword} className="space-y-3 border-t border-[#DBE2EF] pt-4 text-xs">
@@ -97,9 +98,36 @@ export function SettingsPage() {
           {aiStatus ? (
             <div className="space-y-3 text-xs">
               <div className="rounded-lg border border-[#DBE2EF] bg-[#F9F7F7] p-3 space-y-1">
-                <div className="font-semibold text-[#112D4E]">Faster-Whisper (Speech-to-Text)</div>
-                <div>Model: <strong>{aiStatus.speech_to_text.model_size}</strong> ({aiStatus.speech_to_text.device} / {aiStatus.speech_to_text.compute_type})</div>
-                <div>VAD Filter: <strong>{aiStatus.speech_to_text.vad_filter ? 'Enabled (Silero)' : 'Disabled'}</strong></div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[#112D4E]">
+                    {aiStatus.speech_to_text.display_name || 'Speech-to-Text Engine'}
+                  </span>
+                  <Badge tone={aiStatus.speech_to_text.ready ? 'green' : 'amber'}>
+                    {aiStatus.speech_to_text.ready ? 'Ready' : 'Not Configured'}
+                  </Badge>
+                </div>
+                <div>
+                  Active Provider: <strong>{aiStatus.speech_to_text.active_provider}</strong>
+                  {aiStatus.speech_to_text.model_identifier ? ` (${aiStatus.speech_to_text.model_identifier})` : ''}
+                </div>
+                {aiStatus.speech_to_text.model_size && (
+                  <div>
+                    Runtime: <strong>{aiStatus.speech_to_text.model_size}</strong> ({aiStatus.speech_to_text.device} /{' '}
+                    {aiStatus.speech_to_text.compute_type}), VAD:{' '}
+                    <strong>{aiStatus.speech_to_text.vad_filter ? 'Enabled' : 'Disabled'}</strong>
+                  </div>
+                )}
+                <div>
+                  Fallback Policy:{' '}
+                  <strong>
+                    {aiStatus.speech_to_text.fallback_enabled
+                      ? `Enabled (${aiStatus.speech_to_text.fallback_provider || 'faster_whisper'})`
+                      : 'Disabled (explicit errors only)'}
+                  </strong>
+                </div>
+                {aiStatus.speech_to_text.message && (
+                  <div className="text-[11px] text-amber-800">{aiStatus.speech_to_text.message}</div>
+                )}
                 <div>Audio Storage: <Badge tone="green">Disabled (In-Memory Only)</Badge></div>
               </div>
               <div className="rounded-lg border border-[#DBE2EF] bg-[#F9F7F7] p-3 space-y-1">

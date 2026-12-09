@@ -1,6 +1,16 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, Clock, Edit2, Plus, RefreshCw } from 'lucide-react';
+import {
+  AlertTriangle,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Edit2,
+  Plus,
+  RefreshCw,
+  ShieldAlert,
+} from 'lucide-react';
+import { clsx } from 'clsx';
 import { apiRequest, ApiError } from '../services/api';
 import { useAuth } from '../features/authentication/AuthContext';
 import type { EmployeeOut, EscalationOut, FollowUpOut } from '../types/api';
@@ -17,12 +27,14 @@ import {
   useToast,
 } from '../components/ui';
 
+type FollowUpTab = 'due_today' | 'upcoming' | 'overdue' | 'escalated' | 'completed';
+
 export function FollowUpsPage() {
   const { hasPermission } = useAuth();
   const { notify } = useToast();
   const queryClient = useQueryClient();
 
-  const [statusFilter, setStatusFilter] = useState('');
+  const [activeTab, setActiveTab] = useState<FollowUpTab>('due_today');
   const [createOpen, setCreateOpen] = useState(false);
   const [completing, setCompleting] = useState<FollowUpOut | null>(null);
   const [completionNotes, setCompletionNotes] = useState('');
@@ -48,24 +60,16 @@ export function FollowUpsPage() {
 
   const canUpdateFollowups = hasPermission('followups:update_own', 'followups:update_branch');
   const canReassignFollowups = hasPermission('followups:update_branch');
-  const canViewEscalations = hasPermission('escalations:read_branch', 'escalations:read_zone', 'escalations:read_org');
-  const canManageEscalations = hasPermission(
-    'escalations:manage_branch',
-    'escalations:manage_zone',
-    'escalations:manage_org',
-  );
-  const canEvaluateEscalations =
-    canManageEscalations || hasPermission('admin:settings');
+  const canViewEscalations = hasPermission('escalations:read_branch', 'escalations:read_org');
+  const canManageEscalations = hasPermission('escalations:manage_branch', 'escalations:manage_org');
+  const canEvaluateEscalations = canManageEscalations || hasPermission('admin:settings');
 
-  const params = new URLSearchParams();
-  if (statusFilter) params.set('status', statusFilter);
-
-  const { data: followups, isLoading, error, refetch } = useQuery({
-    queryKey: ['followups', statusFilter],
-    queryFn: () => apiRequest<FollowUpOut[]>(`/api/followups?${params.toString()}`),
+  const { data: followups, isLoading: fuLoading, error: fuError, refetch } = useQuery({
+    queryKey: ['followups'],
+    queryFn: () => apiRequest<FollowUpOut[]>('/api/followups'),
   });
 
-  const { data: escalations } = useQuery({
+  const { data: escalations, isLoading: escLoading } = useQuery({
     queryKey: ['escalations'],
     queryFn: () => apiRequest<EscalationOut[]>('/api/escalations'),
     enabled: canViewEscalations,
@@ -74,7 +78,74 @@ export function FollowUpsPage() {
   const { data: employees } = useQuery({
     queryKey: ['employees'],
     queryFn: () => apiRequest<EmployeeOut[]>('/api/employees'),
+    staleTime: 300_000,
   });
+
+  // Segregate follow-ups into tabs based on real timestamps
+  const tabCounts = useMemo(() => {
+    if (!followups) {
+      return { due_today: 0, upcoming: 0, overdue: 0, escalated: 0, completed: 0 };
+    }
+    const now = new Date();
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    let dueToday = 0;
+    let upcoming = 0;
+    let overdue = 0;
+    let completed = 0;
+
+    for (const f of followups) {
+      if (f.status === 'completed') {
+        completed++;
+      } else {
+        const dueDate = new Date(f.due_at);
+        if (dueDate < now) {
+          overdue++;
+        } else if (dueDate <= todayEnd) {
+          dueToday++;
+        } else {
+          upcoming++;
+        }
+      }
+    }
+
+    const openEscs = (escalations || []).filter((e) => e.status !== 'resolved').length;
+
+    return {
+      due_today: dueToday,
+      upcoming,
+      overdue,
+      escalated: openEscs,
+      completed,
+    };
+  }, [followups, escalations]);
+
+  // Filtered dataset for the active tab
+  const displayedFollowUps = useMemo(() => {
+    if (!followups) return [];
+    const now = new Date();
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
+    if (activeTab === 'completed') {
+      return followups.filter((f) => f.status === 'completed');
+    }
+    if (activeTab === 'overdue') {
+      return followups.filter((f) => f.status !== 'completed' && new Date(f.due_at) < now);
+    }
+    if (activeTab === 'due_today') {
+      return followups.filter(
+        (f) => f.status !== 'completed' && new Date(f.due_at) >= now && new Date(f.due_at) <= todayEnd,
+      );
+    }
+    if (activeTab === 'upcoming') {
+      return followups.filter((f) => f.status !== 'completed' && new Date(f.due_at) > todayEnd);
+    }
+    return [];
+  }, [followups, activeTab]);
 
   const handleEvaluateEscalations = async () => {
     setEvaluating(true);
@@ -85,14 +156,14 @@ export function FollowUpsPage() {
         escalations_created: number;
       }>('/api/followups/evaluate-escalations', { method: 'POST' });
       notify(
-        `Evaluated ${res.evaluated_overdue} overdue follow-ups: ${res.reminders_created} reminder(s), ${res.escalations_created} escalation(s) created.`,
+        `Evaluated ${res.evaluated_overdue} overdue items: ${res.reminders_created} reminder(s), ${res.escalations_created} escalation(s).`,
         'info',
       );
       await queryClient.invalidateQueries({ queryKey: ['followups'] });
       await queryClient.invalidateQueries({ queryKey: ['escalations'] });
       await queryClient.invalidateQueries({ queryKey: ['notifications'] });
     } catch (err) {
-      notify(err instanceof ApiError ? err.detail : 'Escalation evaluation failed.', 'error');
+      notify(err instanceof ApiError ? err.detail : 'Escalation check failed.', 'error');
     } finally {
       setEvaluating(false);
     }
@@ -119,7 +190,7 @@ export function FollowUpsPage() {
       setNotes('');
       await queryClient.invalidateQueries({ queryKey: ['followups'] });
     } catch (err) {
-      notify(err instanceof ApiError ? err.detail : 'Failed to create follow-up.', 'error');
+      notify(err instanceof ApiError ? err.detail : 'Failed to schedule follow-up.', 'error');
     } finally {
       setSaving(false);
     }
@@ -159,7 +230,7 @@ export function FollowUpsPage() {
           priority: reassignPriority,
         },
       });
-      notify('Follow-up assignment and due date updated.');
+      notify('Follow-up reallocated.');
       setReassigning(null);
       await queryClient.invalidateQueries({ queryKey: ['followups'] });
     } catch (err) {
@@ -178,7 +249,7 @@ export function FollowUpsPage() {
       notify(`Escalation #${id} acknowledged.`);
       await queryClient.invalidateQueries({ queryKey: ['escalations'] });
     } catch (err) {
-      notify(err instanceof ApiError ? err.detail : 'Failed to acknowledge escalation.', 'error');
+      notify(err instanceof ApiError ? err.detail : 'Failed to acknowledge.', 'error');
     }
   };
 
@@ -191,7 +262,7 @@ export function FollowUpsPage() {
         method: 'PATCH',
         body: {
           status: 'resolved',
-          resolution_notes: escResolutionNotes.trim(),
+          resolution_notes: escResolutionNotes.trim() || 'Resolved by management.',
         },
       });
       notify(`Escalation #${resolvingEsc.id} resolved.`);
@@ -208,174 +279,197 @@ export function FollowUpsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Follow-ups, Reminders & Escalations"
-        subtitle="Prevent missed callbacks with scheduled reminders, automated background overdue monitoring, and hierarchical escalations."
+        title="Follow-ups & Escalations"
+        subtitle="Manage customer callbacks, time-sensitive medicine commitments, and supervisor escalation queues."
         actions={
-          <>
+          <div className="flex items-center gap-2">
             {canEvaluateEscalations && (
               <Button variant="outline" size="sm" disabled={evaluating} onClick={handleEvaluateEscalations}>
                 <RefreshCw className={`h-4 w-4 ${evaluating ? 'animate-spin' : ''}`} />
-                Run Escalation Check Now
+                <span>Run Escalation Check</span>
               </Button>
             )}
             {hasPermission('followups:create') && (
               <Button size="sm" onClick={() => setCreateOpen(true)}>
                 <Plus className="h-4 w-4" />
-                Schedule Follow-up
+                <span>Schedule Callback</span>
               </Button>
             )}
-          </>
+          </div>
         }
       />
 
-      <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs font-semibold text-[#112D4E]">
-          <Clock className="h-4 w-4 text-[#3F72AF]" />
-          Filter Follow-ups:
-        </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-lg border border-[#DBE2EF] bg-white px-3 py-1.5 text-xs"
+      {/* 5-Tab Operational Switcher */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#E4E9F0] pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab('due_today')}
+          className={clsx(
+            'flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer',
+            activeTab === 'due_today'
+              ? 'bg-[#2F6BBA] text-white shadow-xs'
+              : 'bg-white text-[#172B4D] border border-[#E4E9F0] hover:bg-[#F6F8FB]',
+          )}
         >
-          <option value="">All Statuses</option>
-          <option value="overdue">Overdue</option>
-          <option value="pending">Pending (Upcoming)</option>
-          <option value="completed">Completed</option>
-        </select>
-      </Card>
+          <Clock className="h-4 w-4" />
+          <span>Due Today</span>
+          <span
+            className={clsx(
+              'rounded-full px-2 py-0.5 text-[10px] font-bold',
+              activeTab === 'due_today' ? 'bg-white/20 text-white' : 'bg-[#EAF1F8] text-[#2F6BBA]',
+            )}
+          >
+            {tabCounts.due_today}
+          </span>
+        </button>
 
-      {isLoading ? (
-        <LoadingState />
-      ) : error ? (
-        <ErrorBanner message={(error as Error).message} onRetry={() => void refetch()} />
-      ) : !followups || followups.length === 0 ? (
-        <EmptyState
-          title="No follow-ups scheduled"
-          description="Schedule a customer callback or create one directly from a medicine request."
-        />
-      ) : (
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[#F9F7F7] text-xs uppercase text-[#112D4E]/65">
-                <tr>
-                  <th className="px-4 py-3">Task / Callback</th>
-                  <th className="px-4 py-3">Customer / Linked Ref</th>
-                  <th className="px-4 py-3">Branch / Assignee</th>
-                  <th className="px-4 py-3">Due At</th>
-                  <th className="px-4 py-3">Priority & Status</th>
-                  {canUpdateFollowups && <th className="px-4 py-3 text-right">Action</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#DBE2EF]">
-                {followups.map((f) => (
-                  <tr key={f.id} className="hover:bg-[#F9F7F7]/70">
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-[#112D4E]">{f.title}</div>
-                      {f.notes && <div className="text-xs text-[#112D4E]/65">{f.notes}</div>}
-                    </td>
-                    <td className="px-4 py-3 text-xs">
-                      <div className="font-medium">{f.customer_name || '—'}</div>
-                      <div className="text-[#112D4E]/60">
-                        {f.request_reference || f.call_reference || f.customer_phone || ''}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-xs">
-                      <div className="font-medium">{f.branch_name}</div>
-                      <div className="text-[#112D4E]/60">{f.assigned_employee_name}</div>
-                    </td>
-                    <td className="px-4 py-3 text-xs font-mono">
-                      {new Date(f.due_at).toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-1.5">
-                        <Badge tone={f.priority === 'urgent' ? 'red' : f.priority === 'high' ? 'amber' : 'neutral'}>
-                          {f.priority}
-                        </Badge>
-                        <Badge tone={f.is_overdue ? 'red' : f.status === 'completed' ? 'green' : 'blue'}>
-                          {f.is_overdue ? 'overdue' : f.status}
-                        </Badge>
-                      </div>
-                    </td>
-                    {canUpdateFollowups && (
-                      <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
-                        {f.status !== 'completed' && f.status !== 'cancelled' && canReassignFollowups && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setReassigning(f);
-                              setReassignEmployeeId(String(f.assigned_employee_id));
-                              setReassignDueAt(f.due_at.slice(0, 16));
-                              setReassignPriority(f.priority);
-                            }}
-                          >
-                            <Edit2 className="h-3.5 w-3.5" />
-                            Reassign
-                          </Button>
-                        )}
-                        {f.status !== 'completed' && f.status !== 'cancelled' && (
-                          <Button size="sm" variant="secondary" onClick={() => setCompleting(f)}>
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            Complete
-                          </Button>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
+        <button
+          type="button"
+          onClick={() => setActiveTab('upcoming')}
+          className={clsx(
+            'flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer',
+            activeTab === 'upcoming'
+              ? 'bg-[#2F6BBA] text-white shadow-xs'
+              : 'bg-white text-[#172B4D] border border-[#E4E9F0] hover:bg-[#F6F8FB]',
+          )}
+        >
+          <Calendar className="h-4 w-4" />
+          <span>Upcoming</span>
+          <span
+            className={clsx(
+              'rounded-full px-2 py-0.5 text-[10px] font-bold',
+              activeTab === 'upcoming' ? 'bg-white/20 text-white' : 'bg-[#EAF1F8] text-[#2F6BBA]',
+            )}
+          >
+            {tabCounts.upcoming}
+          </span>
+        </button>
 
-      {/* Management Escalations Queue */}
-      {canViewEscalations && (
+        <button
+          type="button"
+          onClick={() => setActiveTab('overdue')}
+          className={clsx(
+            'flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer',
+            activeTab === 'overdue'
+              ? 'bg-[#C74646] text-white shadow-xs'
+              : 'bg-white text-[#C74646] border border-[#E4E9F0] hover:bg-rose-50',
+          )}
+        >
+          <AlertTriangle className="h-4 w-4" />
+          <span>Overdue</span>
+          <span
+            className={clsx(
+              'rounded-full px-2 py-0.5 text-[10px] font-bold',
+              activeTab === 'overdue' ? 'bg-white/20 text-white' : 'bg-rose-100 text-[#C74646]',
+            )}
+          >
+            {tabCounts.overdue}
+          </span>
+        </button>
+
+        {canViewEscalations && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('escalated')}
+            className={clsx(
+              'flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer',
+              activeTab === 'escalated'
+                ? 'bg-[#C58A20] text-white shadow-xs'
+                : 'bg-white text-[#C58A20] border border-[#E4E9F0] hover:bg-amber-50',
+            )}
+          >
+            <ShieldAlert className="h-4 w-4" />
+            <span>Escalated</span>
+            <span
+              className={clsx(
+                'rounded-full px-2 py-0.5 text-[10px] font-bold',
+                activeTab === 'escalated' ? 'bg-white/20 text-white' : 'bg-amber-100 text-[#C58A20]',
+              )}
+            >
+              {tabCounts.escalated}
+            </span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('completed')}
+          className={clsx(
+            'flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer',
+            activeTab === 'completed'
+              ? 'bg-[#16845B] text-white shadow-xs'
+              : 'bg-white text-[#172B4D] border border-[#E4E9F0] hover:bg-[#F6F8FB]',
+          )}
+        >
+          <CheckCircle2 className="h-4 w-4" />
+          <span>Completed</span>
+          <span
+            className={clsx(
+              'rounded-full px-2 py-0.5 text-[10px] font-bold',
+              activeTab === 'completed' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-[#16845B]',
+            )}
+          >
+            {tabCounts.completed}
+          </span>
+        </button>
+      </div>
+
+      {fuLoading || (activeTab === 'escalated' && escLoading) ? (
+        <LoadingState message="Loading follow-up tasks..." />
+      ) : fuError ? (
+        <ErrorBanner message={(fuError as Error).message} onRetry={() => void refetch()} />
+      ) : activeTab === 'escalated' ? (
+        /* ESCALATED TAB: Supervisory Escalation Queue */
         <Card className="overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[#DBE2EF] px-5 py-3.5">
+          <div className="flex items-center justify-between border-b border-[#E4E9F0] px-5 py-3.5 bg-amber-50/40">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-rose-600" />
-              <h2 className="text-sm font-bold text-[#112D4E]">Supervisory Escalations Queue</h2>
+              <ShieldAlert className="h-4 w-4 text-[#C58A20]" />
+              <h2 className="text-sm font-bold text-[#172B4D]">Active Supervisory Escalations</h2>
             </div>
-            <Badge tone="red">{(escalations || []).filter((e) => e.status !== 'resolved').length} Open</Badge>
+            <Badge tone="amber">
+              {(escalations || []).filter((e) => e.status !== 'resolved').length} Open Intervention(s)
+            </Badge>
           </div>
+
           {!escalations || escalations.length === 0 ? (
-            <div className="p-5">
+            <div className="p-8">
               <EmptyState
-                title="No escalations triggered"
-                description="Overdue follow-ups exceeding branch or zonal thresholds appear here automatically."
+                title="No active escalations"
+                description="When follow-up commitments breach branch or owner SLA thresholds, they appear here."
               />
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-[#F9F7F7] text-xs uppercase text-[#112D4E]/65">
+                <thead className="bg-[#F6F8FB] text-xs uppercase text-[#667085]">
                   <tr>
-                    <th className="px-4 py-3">Level</th>
-                    <th className="px-4 py-3">Branch</th>
-                    <th className="px-4 py-3">Reason</th>
-                    <th className="px-4 py-3">Target</th>
-                    <th className="px-4 py-3">Status</th>
-                    {canManageEscalations && <th className="px-4 py-3 text-right">Action</th>}
+                    <th className="px-4 py-3 font-semibold">Level & Role</th>
+                    <th className="px-4 py-3 font-semibold">Branch</th>
+                    <th className="px-4 py-3 font-semibold">Breach Reason</th>
+                    <th className="px-4 py-3 font-semibold">Target Assignee</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                    {canManageEscalations && <th className="px-4 py-3 text-right font-semibold">Action</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#DBE2EF]">
+                <tbody className="divide-y divide-[#E4E9F0]">
                   {escalations.map((e) => (
-                    <tr key={e.id} className="hover:bg-[#F9F7F7]/70">
+                    <tr key={e.id} className="hover:bg-[#F6F8FB]/60 transition-colors">
                       <td className="px-4 py-3">
-                        <Badge tone={e.escalation_level >= 2 ? 'red' : 'amber'}>Level {e.escalation_level}</Badge>
+                        <Badge tone={e.escalation_level >= 2 ? 'red' : 'amber'}>
+                          Level {e.escalation_level} ({e.target_role.replace('_', ' ')})
+                        </Badge>
                       </td>
-                      <td className="px-4 py-3 text-xs font-medium">{e.branch_name}</td>
-                      <td className="px-4 py-3 text-xs text-[#112D4E]/80 max-w-md">
+                      <td className="px-4 py-3 text-xs font-semibold text-[#172B4D]">{e.branch_name}</td>
+                      <td className="px-4 py-3 text-xs text-[#172B4D] max-w-md">
                         <div>{e.reason}</div>
                         {e.resolution_notes && (
-                          <div className="mt-1 text-[11px] text-emerald-700">Note: {e.resolution_notes}</div>
+                          <div className="mt-1 text-[11px] text-[#16845B] font-medium">
+                            Resolution: {e.resolution_notes}
+                          </div>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-xs">
-                        <div>{e.target_user_name || e.target_role}</div>
+                      <td className="px-4 py-3 text-xs text-[#667085]">
+                        {e.target_user_name || e.target_role}
                       </td>
                       <td className="px-4 py-3">
                         <Badge tone={e.status === 'resolved' ? 'green' : e.status === 'acknowledged' ? 'blue' : 'red'}>
@@ -409,22 +503,140 @@ export function FollowUpsPage() {
             </div>
           )}
         </Card>
+      ) : displayedFollowUps.length === 0 ? (
+        /* Empty State for current tab */
+        <Card className="p-8">
+          <EmptyState
+            title={`No ${activeTab.replace('_', ' ')} follow-ups`}
+            description={
+              activeTab === 'due_today'
+                ? 'All scheduled callbacks for today are complete!'
+                : activeTab === 'overdue'
+                ? 'Zero overdue items. All customer commitments are on schedule.'
+                : 'No follow-up records found in this category.'
+            }
+          />
+        </Card>
+      ) : (
+        /* STANDARD FOLLOW-UPS TABLE */
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-[#F6F8FB] text-xs uppercase text-[#667085]">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Callback Task</th>
+                  <th className="px-4 py-3 font-semibold">Customer / Linked Ref</th>
+                  <th className="px-4 py-3 font-semibold">Branch & Staff</th>
+                  <th className="px-4 py-3 font-semibold">Target Due Time</th>
+                  <th className="px-4 py-3 font-semibold">Priority & SLA</th>
+                  {canUpdateFollowups && <th className="px-4 py-3 text-right font-semibold">Actions</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E9F0]">
+                {displayedFollowUps.map((f) => {
+                  const isOverdue = new Date(f.due_at) < new Date();
+                  return (
+                    <tr key={f.id} className="hover:bg-[#F6F8FB]/60 transition-colors">
+                      <td className="px-4 py-3">
+                        <div className="font-semibold text-[#172B4D]">{f.title}</div>
+                        {f.notes && <div className="text-xs text-[#667085] mt-0.5">{f.notes}</div>}
+                        {f.completion_notes && (
+                          <div className="text-xs text-[#16845B] mt-0.5 font-medium">
+                            Note: {f.completion_notes}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        <div className="font-medium text-[#172B4D]">{f.customer_name || '—'}</div>
+                        <div className="text-[#667085]">
+                          {f.request_reference || f.call_reference || f.customer_phone || ''}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        <div className="font-medium text-[#172B4D]">{f.branch_name}</div>
+                        <div className="text-[#667085]">{f.assigned_employee_name}</div>
+                      </td>
+                      <td className="px-4 py-3 text-xs font-mono">
+                        <span className={isOverdue && f.status !== 'completed' ? 'font-bold text-[#C74646]' : 'text-[#172B4D]'}>
+                          {new Date(f.due_at).toLocaleString([], {
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1.5">
+                          <Badge tone={f.priority === 'urgent' ? 'red' : f.priority === 'high' ? 'amber' : 'neutral'}>
+                            {f.priority}
+                          </Badge>
+                          <Badge tone={f.is_overdue ? 'red' : f.status === 'completed' ? 'green' : 'blue'}>
+                            {f.is_overdue ? 'OVERDUE' : f.status}
+                          </Badge>
+                        </div>
+                      </td>
+                      {canUpdateFollowups && (
+                        <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
+                          {f.status !== 'completed' && f.status !== 'cancelled' && canReassignFollowups && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setReassigning(f);
+                                setReassignEmployeeId(String(f.assigned_employee_id));
+                                setReassignDueAt(f.due_at.slice(0, 16));
+                                setReassignPriority(f.priority);
+                              }}
+                            >
+                              <Edit2 className="h-3.5 w-3.5" />
+                              <span>Reassign</span>
+                            </Button>
+                          )}
+                          {f.status !== 'completed' && f.status !== 'cancelled' && (
+                            <Button size="sm" variant="secondary" onClick={() => setCompleting(f)}>
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              <span>Complete</span>
+                            </Button>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       )}
 
       {/* Create Follow-up Modal */}
-      <Modal open={createOpen} title="Schedule Follow-up Reminder" onClose={() => setCreateOpen(false)}>
-        <form onSubmit={handleCreateFollowUp} className="space-y-3 text-sm">
+      <Modal open={createOpen} title="Schedule Customer Callback" onClose={() => setCreateOpen(false)}>
+        <form onSubmit={handleCreateFollowUp} className="space-y-3.5 text-sm">
           <div>
-            <label className="mb-1 block text-xs font-semibold">Follow-up Title *</label>
-            <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} className={inputClass} />
+            <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Callback Title *</label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. Confirm stock availability for Mrs. Lakshmi"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className={inputClass}
+            />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold">Due Date & Time *</label>
-              <input type="datetime-local" required value={dueAt} onChange={(e) => setDueAt(e.target.value)} className={inputClass} />
+              <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Due Date & Time *</label>
+              <input
+                type="datetime-local"
+                required
+                value={dueAt}
+                onChange={(e) => setDueAt(e.target.value)}
+                className={inputClass}
+              />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold">Priority</label>
+              <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Priority</label>
               <select value={priority} onChange={(e) => setPriority(e.target.value as any)} className={inputClass}>
                 <option value="low">Low</option>
                 <option value="normal">Normal</option>
@@ -435,7 +647,7 @@ export function FollowUpsPage() {
           </div>
           {employees && employees.length > 1 && (
             <div>
-              <label className="mb-1 block text-xs font-semibold">Assign To Employee</label>
+              <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Assign To Staff</label>
               <select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} className={inputClass}>
                 <option value="">Myself (default)</option>
                 {employees.map((emp) => (
@@ -447,15 +659,21 @@ export function FollowUpsPage() {
             </div>
           )}
           <div>
-            <label className="mb-1 block text-xs font-semibold">Notes</label>
-            <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
+            <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Callback Notes / Instructions</label>
+            <textarea
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Add relevant customer context or medicine specifics..."
+              className={inputClass}
+            />
           </div>
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 pt-2 border-t border-[#E4E9F0]">
             <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? 'Scheduling...' : 'Schedule Follow-up'}
+              {saving ? 'Scheduling...' : 'Schedule Callback'}
             </Button>
           </div>
         </form>
@@ -464,22 +682,22 @@ export function FollowUpsPage() {
       {/* Complete Follow-up Modal */}
       <Modal
         open={Boolean(completing)}
-        title={completing ? `Complete Follow-up: ${completing.title}` : ''}
+        title={completing ? `Complete Callback: ${completing.title}` : ''}
         onClose={() => setCompleting(null)}
       >
-        <form onSubmit={handleCompleteFollowUp} className="space-y-3 text-sm">
+        <form onSubmit={handleCompleteFollowUp} className="space-y-3.5 text-sm">
           <div>
-            <label className="mb-1 block text-xs font-semibold">Completion Notes *</label>
+            <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Outcome & Notes *</label>
             <textarea
               rows={3}
               required
               value={completionNotes}
               onChange={(e) => setCompletionNotes(e.target.value)}
-              placeholder="Record callback outcome (e.g., customer confirmed pickup at 6 PM)..."
+              placeholder="Record outcome (e.g., customer called, confirmed delivery for 5 PM)..."
               className={inputClass}
             />
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 border-t border-[#E4E9F0] pt-2">
             <Button type="button" variant="outline" onClick={() => setCompleting(null)}>
               Cancel
             </Button>
@@ -493,13 +711,17 @@ export function FollowUpsPage() {
       {/* Reassign Follow-up Modal */}
       <Modal
         open={Boolean(reassigning)}
-        title={reassigning ? `Reassign Follow-up: ${reassigning.title}` : ''}
+        title={reassigning ? `Reassign: ${reassigning.title}` : ''}
         onClose={() => setReassigning(null)}
       >
-        <form onSubmit={handleReassignFollowUp} className="space-y-3 text-sm">
+        <form onSubmit={handleReassignFollowUp} className="space-y-3.5 text-sm">
           <div>
-            <label className="mb-1 block text-xs font-semibold">Assigned Employee</label>
-            <select value={reassignEmployeeId} onChange={(e) => setReassignEmployeeId(e.target.value)} className={inputClass}>
+            <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Assign Staff Member</label>
+            <select
+              value={reassignEmployeeId}
+              onChange={(e) => setReassignEmployeeId(e.target.value)}
+              className={inputClass}
+            >
               {(employees || []).map((emp) => (
                 <option key={emp.id} value={emp.id}>
                   {emp.full_name} ({emp.employee_code})
@@ -509,7 +731,7 @@ export function FollowUpsPage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold">Due Date & Time</label>
+              <label className="mb-1 block text-xs font-semibold text-[#172B4D]">New Due Date & Time</label>
               <input
                 type="datetime-local"
                 value={reassignDueAt}
@@ -518,7 +740,7 @@ export function FollowUpsPage() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold">Priority</label>
+              <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Priority</label>
               <select
                 value={reassignPriority}
                 onChange={(e) => setReassignPriority(e.target.value as any)}
@@ -531,12 +753,12 @@ export function FollowUpsPage() {
               </select>
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 border-t border-[#E4E9F0] pt-2">
             <Button type="button" variant="outline" onClick={() => setReassigning(null)}>
               Cancel
             </Button>
             <Button type="submit" disabled={saving}>
-              Save Assignment
+              Save Reassignment
             </Button>
           </div>
         </form>
@@ -545,22 +767,22 @@ export function FollowUpsPage() {
       {/* Resolve Escalation Modal */}
       <Modal
         open={Boolean(resolvingEsc)}
-        title={resolvingEsc ? `Resolve Level ${resolvingEsc.escalation_level} Escalation #${resolvingEsc.id}` : ''}
+        title={resolvingEsc ? `Resolve Escalation #${resolvingEsc.id} (Level ${resolvingEsc.escalation_level})` : ''}
         onClose={() => setResolvingEsc(null)}
       >
-        <form onSubmit={handleResolveEscalation} className="space-y-3 text-sm">
+        <form onSubmit={handleResolveEscalation} className="space-y-3.5 text-sm">
           <div>
-            <label className="mb-1 block text-xs font-semibold">Supervisory Resolution Notes *</label>
+            <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Supervisory Resolution Notes *</label>
             <textarea
               rows={3}
               required
               value={escResolutionNotes}
               onChange={(e) => setEscResolutionNotes(e.target.value)}
-              placeholder="Document the corrective action taken to resolve this escalation..."
+              placeholder="Document the corrective management action taken..."
               className={inputClass}
             />
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 border-t border-[#E4E9F0] pt-2">
             <Button type="button" variant="outline" onClick={() => setResolvingEsc(null)}>
               Cancel
             </Button>

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, FileText, PhoneCall, Plus, Search } from 'lucide-react';
 import { apiRequest, ApiError } from '../services/api';
 import { useAuth } from '../features/authentication/AuthContext';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import type { BranchOut, CallOut, CallOutcomeOut, CustomerOut, EmployeeOut } from '../types/api';
 import {
   Badge,
@@ -49,8 +50,10 @@ export function CallsPage() {
   const [summary, setSummary] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const debouncedSearch = useDebouncedValue(search, 300);
+
   const params = new URLSearchParams();
-  if (search.trim()) params.set('search', search.trim());
+  if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim());
   if (sourceType) params.set('call_source_type', sourceType);
   if (regStatus) params.set('registration_status', regStatus);
   if (branchFilter) params.set('branch_id', branchFilter);
@@ -60,23 +63,26 @@ export function CallsPage() {
   if (dateTo) params.set('date_to', new Date(`${dateTo}T23:59:59`).toISOString());
 
   const { data: calls, isLoading, error, refetch } = useQuery({
-    queryKey: ['calls', search, sourceType, regStatus, branchFilter, employeeFilter, outcomeFilter, dateFrom, dateTo],
+    queryKey: ['calls', debouncedSearch, sourceType, regStatus, branchFilter, employeeFilter, outcomeFilter, dateFrom, dateTo],
     queryFn: () => apiRequest<CallOut[]>(`/api/calls?${params.toString()}`),
   });
 
   const { data: branches } = useQuery({
     queryKey: ['branches'],
     queryFn: () => apiRequest<BranchOut[]>('/api/branches'),
+    staleTime: 300_000,
   });
 
   const { data: employees } = useQuery({
     queryKey: ['employees'],
     queryFn: () => apiRequest<EmployeeOut[]>('/api/employees'),
+    staleTime: 300_000,
   });
 
   const { data: outcomes } = useQuery({
     queryKey: ['call-outcomes'],
     queryFn: () => apiRequest<CallOutcomeOut[]>('/api/call-outcomes'),
+    staleTime: 300_000,
   });
 
   const handleCustomerLookup = async (val: string) => {

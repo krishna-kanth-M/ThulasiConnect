@@ -3,51 +3,50 @@ import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Check,
+  Languages,
   Mic,
   MicOff,
   Plus,
+  RefreshCw,
   Save,
   Search,
   ShieldAlert,
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { apiRequest, ApiError, getStoredToken, getWebSocketUrl } from '../services/api';
+import {
+  apiRequest,
+  ApiError,
+  buildLiveTranscriptionWsUrl,
+  createLiveWsAuthPayload,
+  getStoredToken,
+} from '../services/api';
 import { useAuth } from '../features/authentication/AuthContext';
+import { MicrophoneControlPanel } from '../features/live-desk/MicrophoneControlPanel';
+import { useMicrophoneStream } from '../features/live-desk/useMicrophoneStream';
 import type {
   AIExtractResponse,
   CallDetailOut,
   CallOutcomeOut,
   CustomerOut,
   MedicineRequestItem,
+  SegmentTranslateResponse,
   ShopAidCatalogItemOut,
   TranscriptSegment,
+  TranscriptionStatusOut,
 } from '../types/api';
+import {
+  buildExtractionTranscript,
+  formatLanguageLabel,
+  getTranslationStatusMeta,
+  needsEnglishTranslationUi,
+  SUPPORTED_LANGUAGE_OPTIONS,
+  type SupportedLanguageCode,
+} from '../features/live-desk/translationUtils';
 import { Badge, Button, Card, ErrorBanner, inputClass, PageHeader, useToast } from '../components/ui';
 
-function downsampleTo16kInt16(input: Float32Array, inputSampleRate: number): Int16Array {
-  const targetRate = 16000;
-  if (inputSampleRate === targetRate) {
-    const out = new Int16Array(input.length);
-    for (let i = 0; i < input.length; i++) {
-      const s = Math.max(-1, Math.min(1, input[i]));
-      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
-    }
-    return out;
-  }
-  const ratio = inputSampleRate / targetRate;
-  const newLen = Math.round(input.length / ratio);
-  const out = new Int16Array(newLen);
-  for (let i = 0; i < newLen; i++) {
-    const idx = Math.min(input.length - 1, Math.floor(i * ratio));
-    const s = Math.max(-1, Math.min(1, input[idx]));
-    out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
-  }
-  return out;
-}
-
 export function LiveCallDeskPage() {
-  const { user } = useAuth();
+  const { user, hasRole } = useAuth();
   const { notify } = useToast();
 
   // Left Panel — Call Registration & Customer
@@ -64,14 +63,22 @@ export function LiveCallDeskPage() {
   const [registeringCall, setRegisteringCall] = useState(false);
 
   // Center Panel — Live In-Memory Transcription
-  const [language, setLanguage] = useState<'auto' | 'en' | 'ta'>('auto');
+  const [language, setLanguage] = useState<SupportedLanguageCode>('auto');
   const [speakerLabel, setSpeakerLabel] = useState<'Unknown speaker' | 'Speaker 1' | 'Speaker 2'>('Unknown speaker');
   const [micActive, setMicActive] = useState(false);
   const [wsStatus, setWsStatus] = useState<'idle' | 'connecting' | 'listening' | 'processing' | 'error'>('idle');
   const [detectedLanguage, setDetectedLanguage] = useState<string | null>(null);
   const [segments, setSegments] = useState<TranscriptSegment[]>([]);
+  const [partialCaption, setPartialCaption] = useState<{
+    text: string;
+    language: string | null;
+    utteranceIdx?: number;
+  } | null>(null);
   const [manualLine, setManualLine] = useState('');
   const [transcriptionError, setTranscriptionError] = useState<string | null>(null);
+  const [providerWarning, setProviderWarning] = useState<string | null>(null);
+  const [activeProviderLabel, setActiveProviderLabel] = useState<string | null>(null);
+  const [activeModelUsed, setActiveModelUsed] = useState<string | null>(null);
   const [savingTranscript, setSavingTranscript] = useState(false);
 
   // Right Panel — AI Extraction & Employee Confirmation
@@ -102,66 +109,76 @@ export function LiveCallDeskPage() {
 
   // Audio/WebSocket refs (strictly in-memory, discarded immediately on stop/unmount)
   const wsRef = useRef<WebSocket | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const processorRef = useRef<ScriptProcessorNode | null>(null);
+  const custSearchTimerRef = useRef<number | null>(null);
+
+  const closeSocketOnly = (sendStop = false) => {
+    if (wsRef.current) {
+      if (sendStop && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: 'stop' }));
+      } else {
+        wsRef.current.close();
+      }
+      wsRef.current = null;
+    }
+  };
+
+  const mic = useMicrophoneStream({
+    onUnexpectedDisconnect: (reason) => {
+      closeSocketOnly(true);
+      setMicActive(false);
+      setWsStatus('idle');
+      setTranscriptionError(reason);
+      notify('Active microphone disconnected. Interaction data & transcript preserved.', 'error');
+    },
+  });
 
   const { data: outcomes } = useQuery({
     queryKey: ['call-outcomes'],
     queryFn: () => apiRequest<CallOutcomeOut[]>('/api/call-outcomes'),
+    staleTime: 300_000,
   });
 
   const { data: sttStatus } = useQuery({
     queryKey: ['transcription', 'status'],
-    queryFn: () => apiRequest<any>('/api/transcription/status'),
+    queryFn: () => apiRequest<TranscriptionStatusOut>('/api/transcription/status'),
+    staleTime: 60_000,
   });
 
   const cleanupAudioAndSocket = (sendStop = false) => {
     try {
-      if (processorRef.current) {
-        processorRef.current.disconnect();
-        processorRef.current.onaudioprocess = null;
-        processorRef.current = null;
-      }
-      if (audioCtxRef.current) {
-        void audioCtxRef.current.close();
-        audioCtxRef.current = null;
-      }
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
-      }
-      if (wsRef.current) {
-        if (sendStop && wsRef.current.readyState === WebSocket.OPEN) {
-          wsRef.current.send(JSON.stringify({ type: 'stop' }));
-        } else {
-          wsRef.current.close();
-        }
-        wsRef.current = null;
-      }
+      mic.stop();
+      closeSocketOnly(sendStop);
     } finally {
       setMicActive(false);
     }
   };
 
   useEffect(() => {
-    return () => cleanupAudioAndSocket(false);
+    return () => {
+      cleanupAudioAndSocket(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleSearchCustomers = async (val: string) => {
+  const handleSearchCustomers = (val: string) => {
     setCustomerPhone(val);
+    if (custSearchTimerRef.current) {
+      window.clearTimeout(custSearchTimerRef.current);
+    }
     if (val.trim().length < 3) {
       setCustomerMatches([]);
       return;
     }
-    try {
-      const hits = await apiRequest<CustomerOut[]>(
-        `/api/customers?search=${encodeURIComponent(val.trim())}&limit=5`,
-      );
-      setCustomerMatches(hits);
-    } catch {
-      setCustomerMatches([]);
-    }
+    custSearchTimerRef.current = window.setTimeout(async () => {
+      try {
+        const hits = await apiRequest<CustomerOut[]>(
+          `/api/customers?search=${encodeURIComponent(val.trim())}&limit=5`,
+        );
+        setCustomerMatches(hits);
+      } catch {
+        setCustomerMatches([]);
+      }
+    }, 250);
   };
 
   const handleResetCallDesk = () => {
@@ -172,10 +189,14 @@ export function LiveCallDeskPage() {
     setCustomerMatches([]);
     setCallSummary('');
     setSegments([]);
+    setPartialCaption(null);
     setManualLine('');
     setAiResult(null);
     setDetectedLanguage(null);
     setTranscriptionError(null);
+    setProviderWarning(null);
+    setActiveProviderLabel(null);
+    setActiveModelUsed(null);
     setWsStatus('idle');
     setPriority('normal');
     setEmployeeNotes('');
@@ -206,6 +227,7 @@ export function LiveCallDeskPage() {
           customer_phone: customerPhone.trim() || undefined,
           call_direction: callDirection,
           call_source_type: callSourceType,
+          audio_input_type: mic.audioInputType,
           outcome_code: outcomeCode || undefined,
           summary: callSummary.trim() || undefined,
           registration_status: 'registered',
@@ -221,7 +243,15 @@ export function LiveCallDeskPage() {
   };
 
   const handleStartMicrophone = async () => {
+    if (mic.mode === 'testing' || wsStatus === 'connecting') {
+      if (mic.mode === 'testing') {
+        setTranscriptionError('Stop local Test Microphone mode before starting an active interaction.');
+      }
+      return;
+    }
+    closeSocketOnly(false);
     setTranscriptionError(null);
+    setProviderWarning(null);
     const token = getStoredToken();
     if (!token) {
       setTranscriptionError('Session token missing. Please sign in again.');
@@ -237,54 +267,136 @@ export function LiveCallDeskPage() {
 
     try {
       setWsStatus('connecting');
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          channelCount: 1,
-        },
-      });
-      streamRef.current = stream;
-
-      const wsUrl = getWebSocketUrl(
-        `/api/ws/transcription/live?token=${encodeURIComponent(token)}&language=${encodeURIComponent(language)}&sample_rate=16000&speaker_label=${encodeURIComponent(speakerLabel)}`,
-      );
+      const wsUrl = buildLiveTranscriptionWsUrl();
       const ws = new WebSocket(wsUrl);
       ws.binaryType = 'arraybuffer';
       wsRef.current = ws;
+      let authReady = false;
 
       ws.onopen = () => {
-        const audioCtx = new AudioContext();
-        audioCtxRef.current = audioCtx;
-        const source = audioCtx.createMediaStreamSource(stream);
-        const processor = audioCtx.createScriptProcessor(4096, 1, 1);
-        processorRef.current = processor;
-
-        processor.onaudioprocess = (event) => {
-          if (ws.readyState !== WebSocket.OPEN) return;
-          const float32 = event.inputBuffer.getChannelData(0);
-          const int16 = downsampleTo16kInt16(float32, audioCtx.sampleRate);
-          ws.send(int16.buffer);
-        };
-
-        source.connect(processor);
-        processor.connect(audioCtx.destination);
-        setMicActive(true);
-        setWsStatus('listening');
-        notify('Microphone active — in-memory transcription started (no audio saved).', 'info');
+        // Priority 1/2/3 security contract: send JWT strictly in the first WebSocket JSON frame, never in query strings.
+        ws.send(JSON.stringify(createLiveWsAuthPayload(token, language, 16000, speakerLabel)));
       };
 
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(event.data);
-          if (msg.type === 'status') {
-            setWsStatus(msg.state === 'processing' ? 'processing' : 'listening');
-          } else if (msg.type === 'segments') {
-            if (msg.detected_language) setDetectedLanguage(msg.detected_language);
-            if (Array.isArray(msg.segments) && msg.segments.length > 0) {
-              setSegments((prev) => [...prev, ...msg.segments]);
+          if (msg.type === 'ready') {
+            authReady = true;
+            if (msg.provider_name || msg.provider) {
+              setActiveProviderLabel(msg.provider_name || msg.provider);
             }
+            if (msg.model_used) {
+              setActiveModelUsed(msg.model_used);
+            }
+            if (msg.configured === false && !msg.fallback_enabled) {
+              setProviderWarning(
+                `Primary STT provider (${msg.provider_name || msg.provider}) is not configured yet and automatic fallback is disabled.`,
+              );
+            }
+
+            void mic
+              .startPcmStreaming((pcmBuffer) => {
+                if (ws.readyState === WebSocket.OPEN) {
+                  ws.send(pcmBuffer);
+                }
+              })
+              .then(() => {
+                setMicActive(true);
+                setWsStatus('listening');
+                notify(
+                  'Microphone active via AudioWorklet (16 kHz mono linear16 PCM — no audio saved).',
+                  'info',
+                );
+              })
+              .catch((micErr) => {
+                closeSocketOnly(false);
+                setMicActive(false);
+                setWsStatus('error');
+                setTranscriptionError(
+                  micErr instanceof Error ? micErr.message : 'Unable to start AudioWorklet microphone capture.',
+                );
+              });
+          } else if (msg.type === 'provider_warning') {
+            setProviderWarning(
+              msg.message || `Primary STT provider failed; using fallback '${msg.active_provider}'.`,
+            );
+            if (msg.active_provider) {
+              setActiveProviderLabel(`${msg.active_provider} (Fallback)`);
+            }
+          } else if (msg.type === 'status') {
+            setWsStatus(msg.state === 'processing' ? 'processing' : msg.state === 'error' ? 'error' : 'listening');
+          } else if (msg.type === 'partial') {
+            const partialText = typeof msg.text === 'string' ? msg.text.trim() : '';
+            if (partialText) {
+              setPartialCaption({
+                text: partialText,
+                language: msg.language || null,
+                utteranceIdx: typeof msg.utterance_idx === 'number' ? msg.utterance_idx : undefined,
+              });
+            } else {
+              setPartialCaption(null);
+            }
+          } else if (msg.type === 'segments') {
+            setPartialCaption(null);
+            if (msg.detected_language) setDetectedLanguage(msg.detected_language);
+            if (msg.model_used) setActiveModelUsed(msg.model_used);
+            if (msg.provider) {
+              setActiveProviderLabel(
+                msg.fallback_used ? `${msg.provider} (Fallback from ${msg.primary_provider})` : msg.provider,
+              );
+            }
+            if (Array.isArray(msg.segments) && msg.segments.length > 0) {
+              setSegments((prev) => {
+                const next = [...prev];
+                for (const incoming of msg.segments as TranscriptSegment[]) {
+                  const normText = (incoming.text || '').trim();
+                  if (!normText) continue;
+                  const alreadyExists = next.some(
+                    (existing) =>
+                      (typeof incoming.sequence_index === 'number' &&
+                        existing.sequence_index === incoming.sequence_index &&
+                        existing.provider === incoming.provider) ||
+                      (existing.text.trim().toLowerCase() === normText.toLowerCase() &&
+                        Math.abs((existing.start_seconds ?? 0) - (incoming.start_seconds ?? 0)) < 0.05),
+                  );
+                  if (!alreadyExists) {
+                    next.push(incoming);
+                  }
+                }
+                return next;
+              });
+            }
+          } else if (msg.type === 'translation_update') {
+            setSegments((prev) =>
+              prev.map((seg) => {
+                if (seg.sequence_index !== msg.sequence_index) return seg;
+                if (
+                  typeof msg.source_text === 'string' &&
+                  seg.text.trim() !== msg.source_text.trim()
+                ) {
+                  return seg;
+                }
+                return {
+                  ...seg,
+                  language: msg.detected_source_language || seg.language,
+                  translated_text_en:
+                    msg.translated_text_en !== undefined
+                      ? msg.translated_text_en
+                      : seg.translated_text_en,
+                  translation_status: msg.translation_status || seg.translation_status,
+                  translation_model: msg.translation_model || seg.translation_model,
+                  translation_error:
+                    msg.translation_error !== undefined ? msg.translation_error : null,
+                  translation_updated_at:
+                    msg.translation_updated_at || seg.translation_updated_at,
+                  latency_ms:
+                    typeof msg.latency_ms === 'number' ? msg.latency_ms : seg.latency_ms,
+                };
+              }),
+            );
           } else if (msg.type === 'stopped') {
+            setPartialCaption(null);
             setWsStatus('idle');
             setMicActive(false);
           } else if (msg.type === 'error') {
@@ -302,7 +414,15 @@ export function LiveCallDeskPage() {
         cleanupAudioAndSocket(false);
       };
 
-      ws.onclose = () => {
+      ws.onclose = (event) => {
+        if (!authReady && event.code !== 1000) {
+          cleanupAudioAndSocket(false);
+          setWsStatus('error');
+          setTranscriptionError(
+            (prev) => prev || 'WebSocket authentication or permission check rejected this session.',
+          );
+          return;
+        }
         setMicActive(false);
         setWsStatus((prev) => (prev === 'error' ? 'error' : 'idle'));
       };
@@ -319,27 +439,83 @@ export function LiveCallDeskPage() {
 
   const handleStopMicrophone = () => {
     cleanupAudioAndSocket(true);
+    setPartialCaption(null);
     setWsStatus('idle');
     notify('Microphone stopped. Temporary audio buffers discarded.', 'info');
+  };
+
+  const translateSegment = async (idx: number, segSnapshot: TranscriptSegment) => {
+    const cleanText = segSnapshot.text.trim();
+    if (!cleanText) return;
+    setSegments((prev) =>
+      prev.map((s, i) =>
+        i === idx ? { ...s, translation_status: 'processing', translation_error: null } : s,
+      ),
+    );
+    try {
+      const res = await apiRequest<SegmentTranslateResponse>('/api/transcription/translate', {
+        method: 'POST',
+        body: {
+          text: cleanText,
+          source_language: segSnapshot.language || language,
+          call_id: activeCall?.id,
+          sequence_index: segSnapshot.sequence_index,
+          expected_source_text: cleanText,
+        },
+      });
+      setSegments((prev) =>
+        prev.map((s, i) => {
+          if (i !== idx || s.text.trim() !== cleanText) return s;
+          return {
+            ...s,
+            language: res.detected_source_language || s.language,
+            translated_text_en: res.translated_text_en,
+            translation_status: res.translation_status,
+            translation_model: res.translation_model,
+            translation_error: res.translation_error,
+            translation_updated_at: res.translation_updated_at,
+            latency_ms: res.latency_ms,
+          };
+        }),
+      );
+      if (res.translation_status === 'failed') {
+        notify(res.translation_error || 'Translation failed. Original text preserved.', 'error');
+      }
+    } catch (err) {
+      const message = err instanceof ApiError ? err.detail : 'Translation request failed.';
+      setSegments((prev) =>
+        prev.map((s, i) =>
+          i === idx && s.text.trim() === cleanText
+            ? { ...s, translation_status: 'failed', translation_error: message }
+            : s,
+        ),
+      );
+      notify(message, 'error');
+    }
   };
 
   const handleAddManualSegment = () => {
     const trimmed = manualLine.trim();
     if (!trimmed) return;
-    setSegments((prev) => [
-      ...prev,
-      {
-        sequence_index: prev.length,
-        speaker_label: speakerLabel,
-        start_seconds: prev.length * 4,
-        end_seconds: prev.length * 4 + 4,
-        text: trimmed,
-        language: language === 'auto' ? 'ta-en' : language,
-        confidence: null,
-        is_edited: true,
-      },
-    ]);
+    const targetLang = language === 'auto' ? 'auto' : language;
+    const needsTr = needsEnglishTranslationUi(trimmed, targetLang);
+    const nextIdx = segments.length;
+    const newSeg: TranscriptSegment = {
+      sequence_index: nextIdx,
+      speaker_label: speakerLabel,
+      start_seconds: nextIdx * 4,
+      end_seconds: nextIdx * 4 + 4,
+      text: trimmed,
+      language: targetLang,
+      confidence: null,
+      is_edited: true,
+      translation_status: needsTr ? 'pending' : 'completed',
+    };
+    setSegments((prev) => [...prev, newSeg]);
     setManualLine('');
+    if (needsTr) {
+      void translateSegment(nextIdx, newSeg);
+    }
   };
 
   const handleSaveTranscript = async () => {
@@ -357,9 +533,11 @@ export function LiveCallDeskPage() {
         method: 'POST',
         body: {
           language_detected: detectedLanguage || (language === 'auto' ? 'ta-en' : language),
-          model_used: sttStatus?.speech_to_text?.model_size
-            ? `faster-whisper-${sttStatus.speech_to_text.model_size}-cpu-int8`
-            : 'faster-whisper-base-cpu-int8',
+          model_used:
+            activeModelUsed ||
+            sttStatus?.speech_to_text?.model_identifier ||
+            sttStatus?.speech_to_text?.active_provider ||
+            undefined,
           review_status: segments.some((s) => s.is_edited) ? 'employee_edited' : 'ai_generated',
           segments: segments.map((s, idx) => ({ ...s, sequence_index: idx })),
           ai_extraction_json: aiResult ? JSON.stringify(aiResult) : undefined,
@@ -374,7 +552,7 @@ export function LiveCallDeskPage() {
   };
 
   const handleExtractAI = async () => {
-    const fullText = segments.map((s) => s.text).join('\n').trim();
+    const fullText = buildExtractionTranscript(segments);
     if (fullText.length < 3) {
       notify('Transcript is empty. Capture or type conversation text first.', 'error');
       return;
@@ -481,6 +659,11 @@ export function LiveCallDeskPage() {
           method: 'POST',
           body: {
             language_detected: detectedLanguage || (language === 'auto' ? 'ta-en' : language),
+            model_used:
+              activeModelUsed ||
+              sttStatus?.speech_to_text?.model_identifier ||
+              sttStatus?.speech_to_text?.active_provider ||
+              undefined,
             review_status: 'employee_edited',
             segments: segments.map((s, idx) => ({ ...s, sequence_index: idx })),
             ai_extraction_json: aiResult ? JSON.stringify(aiResult) : undefined,
@@ -522,6 +705,10 @@ export function LiveCallDeskPage() {
     }
   };
 
+  if (hasRole('owner')) {
+    return null;
+  }
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -530,10 +717,12 @@ export function LiveCallDeskPage() {
         actions={
           <div className="flex items-center gap-2">
             {micActive ? (
-              <Badge tone="red" className="animate-pulse">
+              <Badge tone="red">
                 <Mic className="h-3.5 w-3.5" />
-                MICROPHONE ACTIVE — IN-MEMORY ONLY
+                ACTIVE INTERACTION — IN-MEMORY ONLY
               </Badge>
+            ) : mic.mode === 'testing' ? (
+              <Badge tone="blue">Test Microphone Mode (Offline)</Badge>
             ) : (
               <Badge tone="neutral">Microphone Idle</Badge>
             )}
@@ -673,7 +862,12 @@ export function LiveCallDeskPage() {
         <Card className="flex flex-col p-4 xl:col-span-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DBE2EF] pb-2.5">
             <div>
-              <h2 className="text-sm font-bold text-[#112D4E]">2. Live Transcription (Faster-Whisper CPU INT8)</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-bold text-[#112D4E]">2. Live Transcription</h2>
+                <Badge tone={sttStatus?.speech_to_text?.ready === false ? 'amber' : 'blue'}>
+                  Provider: {activeProviderLabel || sttStatus?.speech_to_text?.display_name || 'Configured STT'}
+                </Badge>
+              </div>
               <p className="text-[11px] text-[#112D4E]/60">
                 Status: <span className="font-semibold uppercase">{wsStatus}</span>
                 {detectedLanguage ? ` • Detected: ${detectedLanguage}` : ''}
@@ -681,7 +875,16 @@ export function LiveCallDeskPage() {
             </div>
             <div className="flex items-center gap-2">
               {!micActive ? (
-                <Button size="sm" onClick={handleStartMicrophone}>
+                <Button
+                  size="sm"
+                  onClick={handleStartMicrophone}
+                  disabled={mic.mode === 'testing' || wsStatus === 'connecting'}
+                  title={
+                    mic.mode === 'testing'
+                      ? 'Stop Test Microphone before starting active streaming'
+                      : 'Start authorized live interaction streaming'
+                  }
+                >
                   <Mic className="h-3.5 w-3.5" />
                   Start Mic
                 </Button>
@@ -694,18 +897,41 @@ export function LiveCallDeskPage() {
             </div>
           </div>
 
+          <div className="mt-3">
+            <MicrophoneControlPanel
+              devices={mic.devices}
+              selectedDeviceId={mic.selectedDeviceId}
+              audioInputType={mic.audioInputType}
+              mode={mic.mode}
+              permissionState={mic.permissionState}
+              rmsLevel={mic.rmsLevel}
+              waveformSamples={mic.waveformSamples}
+              stats={mic.stats}
+              error={mic.error}
+              disconnectWarning={mic.disconnectWarning}
+              onDismissWarning={mic.clearDisconnectWarning}
+              onRefreshDevices={() => void mic.refreshDevices()}
+              onSelectDevice={(id) => void mic.switchDevice(id)}
+              onChangeAudioInputType={mic.setAudioInputType}
+              onStartTest={() => void mic.startLocalTest()}
+              onStopTest={mic.stop}
+            />
+          </div>
+
           <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
             <div>
               <label className="mb-1 block font-semibold">Language Mode</label>
               <select
                 value={language}
-                onChange={(e) => setLanguage(e.target.value as any)}
+                onChange={(e) => setLanguage(e.target.value as SupportedLanguageCode)}
                 disabled={micActive}
                 className={inputClass}
               >
-                <option value="auto">Auto (English / Tamil / Tanglish)</option>
-                <option value="en">English (en)</option>
-                <option value="ta">Tamil (ta)</option>
+                {SUPPORTED_LANGUAGE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
             <div>
@@ -722,6 +948,12 @@ export function LiveCallDeskPage() {
             </div>
           </div>
 
+          {providerWarning && (
+            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <strong>Provider Notice:</strong> {providerWarning}
+            </div>
+          )}
+
           {transcriptionError && (
             <div className="mt-3">
               <ErrorBanner message={transcriptionError} />
@@ -734,39 +966,121 @@ export function LiveCallDeskPage() {
               <div className="flex h-full flex-col items-center justify-center py-10 text-center text-xs text-[#112D4E]/60">
                 <p className="font-semibold text-[#112D4E]">Ready for authorized live speech or manual entry</p>
                 <p className="mt-1 max-w-sm">
-                  Click <strong>Start Mic</strong> to stream temporary 4-second in-memory audio chunks to local
-                  Faster-Whisper, or type notes below for manual telephone calls.
+                  Click <strong>Start Mic</strong> to stream temporary 4-second in-memory audio chunks to the active
+                  transcription engine, or type notes below for manual telephone calls.
                 </p>
               </div>
             ) : (
-              segments.map((seg, idx) => (
-                <div key={idx} className="rounded-lg border border-[#DBE2EF] bg-white p-2.5 text-xs">
-                  <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#112D4E]/65">
-                    <div className="flex items-center gap-2">
-                      <Badge tone="blue">{seg.speaker_label}</Badge>
-                      <span className="font-mono">
-                        {seg.start_seconds.toFixed(1)}s – {seg.end_seconds.toFixed(1)}s
+              segments.map((seg, idx) => {
+                const showTranslationBox =
+                  needsEnglishTranslationUi(seg.text, seg.language) ||
+                  Boolean(seg.translated_text_en) ||
+                  seg.translation_status === 'failed' ||
+                  seg.translation_status === 'outdated' ||
+                  seg.translation_status === 'pending' ||
+                  seg.translation_status === 'processing';
+                const trMeta = getTranslationStatusMeta(seg.translation_status);
+                const langLabel = formatLanguageLabel(seg.language);
+
+                return (
+                  <div key={idx} className="rounded-lg border border-[#DBE2EF] bg-white p-2.5 text-xs">
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#112D4E]/65">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone="blue">{seg.speaker_label}</Badge>
+                        <span className="font-mono">
+                          {seg.start_seconds.toFixed(1)}s – {seg.end_seconds.toFixed(1)}s
+                        </span>
+                        <Badge tone="neutral">Language: {langLabel}</Badge>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {seg.confidence !== null && <span>Conf: {Math.round(seg.confidence * 100)}%</span>}
+                        {seg.is_edited && <Badge tone="green">Edited</Badge>}
+                      </div>
+                    </div>
+                    <div className="mt-1">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-[#112D4E]/55">
+                        Original
                       </span>
-                      {seg.language && <span className="uppercase">{seg.language}</span>}
+                      <textarea
+                        rows={2}
+                        value={seg.text}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setSegments((prev) =>
+                            prev.map((s, i) => {
+                              if (i !== idx) return s;
+                              const markOutdated =
+                                Boolean(s.translated_text_en) ||
+                                (s.translation_status !== undefined &&
+                                  s.translation_status !== null);
+                              return {
+                                ...s,
+                                text: val,
+                                is_edited: true,
+                                translation_status: markOutdated ? 'outdated' : s.translation_status,
+                              };
+                            }),
+                          );
+                        }}
+                        className="mt-0.5 w-full rounded border border-transparent bg-transparent p-1 text-xs text-[#112D4E] focus:border-[#3F72AF] focus:bg-[#F9F7F7] focus:outline-none"
+                      />
                     </div>
-                    <div className="flex items-center gap-2">
-                      {seg.confidence !== null && <span>Conf: {Math.round(seg.confidence * 100)}%</span>}
-                      {seg.is_edited && <Badge tone="green">Edited</Badge>}
-                    </div>
+
+                    {showTranslationBox && (
+                      <div className="mt-2 rounded-md border border-[#E4E9F0] bg-[#F6F8FB] p-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#17365D]">
+                            <Languages className="h-3.5 w-3.5 text-[#2F6BBA]" />
+                            <span>English</span>
+                            <Badge tone={trMeta.tone}>{trMeta.label}</Badge>
+                          </div>
+                          {(seg.translation_status === 'failed' ||
+                            seg.translation_status === 'outdated') && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              type="button"
+                              onClick={() => void translateSegment(idx, seg)}
+                              className="h-6 px-2 py-0 text-[11px]"
+                            >
+                              <RefreshCw className="h-3 w-3" />
+                              {seg.translation_status === 'outdated' ? 'Regenerate' : 'Retry'}
+                            </Button>
+                          )}
+                        </div>
+                        {seg.translated_text_en ? (
+                          <p
+                            className={`mt-1 text-xs ${
+                              seg.translation_status === 'outdated'
+                                ? 'text-[#112D4E]/60 line-through'
+                                : 'text-[#112D4E]'
+                            }`}
+                          >
+                            {seg.translated_text_en}
+                          </p>
+                        ) : seg.translation_status === 'failed' ? (
+                          <p className="mt-1 text-[11px] text-[#C74646]">
+                            {seg.translation_error || 'Translation unavailable. Original text is preserved.'}
+                          </p>
+                        ) : (
+                          <p className="mt-1 text-[11px] italic text-[#112D4E]/60">
+                            Translating speech to English...
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <textarea
-                    rows={2}
-                    value={seg.text}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setSegments((prev) =>
-                        prev.map((s, i) => (i === idx ? { ...s, text: val, is_edited: true } : s)),
-                      );
-                    }}
-                    className="w-full rounded border border-transparent bg-transparent p-1 text-xs text-[#112D4E] focus:border-[#3F72AF] focus:bg-[#F9F7F7] focus:outline-none"
-                  />
+                );
+              })
+            )}
+            {partialCaption && (
+              <div className="rounded-lg border border-dashed border-[#2F6BBA]/50 bg-[#EAF1F8]/50 p-2.5 text-xs text-[#17365D]">
+                <div className="mb-1 flex items-center justify-between text-[11px] text-[#2F6BBA]">
+                  <span className="font-semibold">Live Partial Caption (Not Saved Until Final)</span>
+                  {partialCaption.language && <span className="uppercase">{partialCaption.language}</span>}
                 </div>
-              ))
+                <p>{partialCaption.text}</p>
+              </div>
             )}
           </div>
 

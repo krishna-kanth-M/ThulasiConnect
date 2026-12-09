@@ -1,0 +1,336 @@
+<svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+    
+  <defs>
+    <filter id="card-shadow" x="-3%" y="-3%" width="106%" height="108%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-navy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#1E3A8A"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#D97706"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#7C3AED"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+    <rect width="1920" height="1080" fill="#F8FAFC"/>
+    
+    <!-- Top Header Bar -->
+    <rect x="0" y="0" width="1920" height="90" fill="#0F172A"/>
+    <rect x="0" y="86" width="1920" height="4" fill="#2563EB"/>
+    
+    <text x="50" y="42" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="24" font-weight="800" fill="#FFFFFF" letter-spacing="0.5">THULASICONNECT</text>
+    <text x="260" y="42" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#93C5FD">|  DATA ARCHITECTURE  •  PLATE 04</text>
+    <text x="50" y="68" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#E2E8F0">Database Entity-Relationship Architecture — Complete 26-Table Relational Schema Across 5 Core Clusters</text>
+    
+    <rect x="1650" y="28" width="220" height="34" rx="17" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+    <circle cx="1670" cy="45" r="5" fill="#10B981"/>
+    <text x="1685" y="50" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#E2E8F0">Enterprise Ready • v1.0</text>
+    
+    
+    <g transform="translate(50, 115)">
+      
+      <!-- CLUSTER 1: IAM (Navy/Blue) -->
+      <g transform="translate(0, 0)">
+        <rect width="340" height="880" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="340" height="38" rx="10" fill="#1E3A8A"/>
+        <rect x="0" y="26" width="340" height="12" fill="#1E3A8A"/>
+        <text x="15" y="24" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">1. IDENTITY &amp; ACCESS (IAM)</text>
+
+        <!-- Table: users -->
+        <g transform="translate(15, 50)"><rect width="310" height="200" rx="6" fill="#EFF6FF" stroke="#2563EB" stroke-width="1"/>
+          <rect width="310" height="26" rx="6" fill="#1E3A8A"/><rect y="20" width="310" height="6" fill="#1E3A8A"/>
+          <text x="10" y="18" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">users (Core Employee Account)</text>
+          <text x="10" y="42" font-family="monospace" font-size="10.5" fill="#334155">• id: Integer [PK, Autoincrement]</text>
+          <text x="10" y="58" font-family="monospace" font-size="10.5" fill="#334155">• email: String(160) [UK, Indexed]</text>
+          <text x="10" y="74" font-family="monospace" font-size="10.5" fill="#334155">• password_hash: String(255) [Argon2id]</text>
+          <text x="10" y="90" font-family="monospace" font-size="10.5" fill="#334155">• full_name: String(120)</text>
+          <text x="10" y="106" font-family="monospace" font-size="10.5" fill="#334155">• branch_id: Integer [FK -> branches.id]</text>
+          <text x="10" y="122" font-family="monospace" font-size="10.5" fill="#334155">• zone_id: Integer [FK -> zones.id]</text>
+          <text x="10" y="138" font-family="monospace" font-size="10.5" fill="#334155">• is_active: Boolean [Default True]</text>
+          <text x="10" y="154" font-family="monospace" font-size="10.5" fill="#334155">• must_change_password: Boolean</text>
+          <text x="10" y="170" font-family="monospace" font-size="10.5" fill="#334155">• last_login_at: DateTime(UTC)</text>
+          <text x="10" y="186" font-family="monospace" font-size="10.5" fill="#64748B">• created_at, updated_at: DateTime</text>
+        </g>
+
+        <!-- Table: roles -->
+        <g transform="translate(15, 265)"><rect width="310" height="110" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <rect width="310" height="24" rx="6" fill="#0F172A"/><rect y="18" width="310" height="6" fill="#0F172A"/>
+          <text x="10" y="16" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">roles (5 Static System Roles)</text>
+          <text x="10" y="38" font-family="monospace" font-size="10.5" fill="#334155">• id: Integer [PK]</text>
+          <text x="10" y="54" font-family="monospace" font-size="10.5" fill="#334155">• code: String(40) [UK: pharmacist, etc]</text>
+          <text x="10" y="70" font-family="monospace" font-size="10.5" fill="#334155">• hierarchy_level: Integer [1 to 5]</text>
+          <text x="10" y="86" font-family="monospace" font-size="10.5" fill="#64748B">• name, description: String</text>
+        </g>
+
+        <!-- Table: permissions -->
+        <g transform="translate(15, 390)"><rect width="310" height="110" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <rect width="310" height="24" rx="6" fill="#0F172A"/><rect y="18" width="310" height="6" fill="#0F172A"/>
+          <text x="10" y="16" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">permissions (50+ Granular Rights)</text>
+          <text x="10" y="38" font-family="monospace" font-size="10.5" fill="#334155">• id: Integer [PK]</text>
+          <text x="10" y="54" font-family="monospace" font-size="10.5" fill="#334155">• code: String(80) [UK, e.g. calls:create]</text>
+          <text x="10" y="70" font-family="monospace" font-size="10.5" fill="#334155">• module: String(40) [calls, requests, etc]</text>
+          <text x="10" y="86" font-family="monospace" font-size="10.5" fill="#64748B">• description: Text</text>
+        </g>
+
+        <!-- Table: user_roles & role_permissions -->
+        <g transform="translate(15, 515)"><rect width="310" height="100" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <rect width="310" height="24" rx="6" fill="#64748B"/><rect y="18" width="310" height="6" fill="#64748B"/>
+          <text x="10" y="16" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">user_roles &amp; role_permissions</text>
+          <text x="10" y="38" font-family="monospace" font-size="10" fill="#334155">user_roles: (user_id FK, role_id FK)</text>
+          <text x="10" y="54" font-family="monospace" font-size="10" fill="#334155">role_permissions: (role_id FK, perm_id FK)</text>
+          <text x="10" y="70" font-family="monospace" font-size="10" fill="#64748B">Many-to-Many Linking Tables</text>
+        </g>
+
+        <!-- Table: revoked_tokens & password_reset_tokens -->
+        <g transform="translate(15, 630)"><rect width="310" height="120" rx="6" fill="#FEF2F2" stroke="#DC2626" stroke-width="1"/>
+          <rect width="310" height="24" rx="6" fill="#DC2626"/><rect y="18" width="310" height="6" fill="#DC2626"/>
+          <text x="10" y="16" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">revoked_tokens &amp; reset_tokens</text>
+          <text x="10" y="40" font-family="monospace" font-size="10" fill="#334155">revoked_tokens: id, jti [UK], expires_at</text>
+          <text x="10" y="58" font-family="monospace" font-size="10" fill="#334155">password_reset_tokens: id, user_id [FK],</text>
+          <text x="10" y="76" font-family="monospace" font-size="10" fill="#334155">token_hash, expires_at, used_at</text>
+          <text x="10" y="98" font-family="'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#DC2626">Checked on every protected request</text>
+        </g>
+      </g>
+
+      <!-- CLUSTER 2: ORGANIZATION (Slate) -->
+      <g transform="translate(360, 0)">
+        <rect width="340" height="880" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="340" height="38" rx="10" fill="#0F172A"/>
+        <rect x="0" y="26" width="340" height="12" fill="#0F172A"/>
+        <text x="15" y="24" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">2. ORGANIZATION STRUCTURE</text>
+
+        <!-- Table: zones -->
+        <g transform="translate(15, 50)"><rect width="310" height="150" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <rect width="310" height="24" rx="6" fill="#0F172A"/><rect y="18" width="310" height="6" fill="#0F172A"/>
+          <text x="10" y="16" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">zones (Regional Territories)</text>
+          <text x="10" y="38" font-family="monospace" font-size="10.5" fill="#334155">• id: Integer [PK]</text>
+          <text x="10" y="54" font-family="monospace" font-size="10.5" fill="#334155">• code: String(30) [UK: TN-WEST, etc]</text>
+          <text x="10" y="70" font-family="monospace" font-size="10.5" fill="#334155">• name: String(100) [West Tamil Nadu]</text>
+          <text x="10" y="86" font-family="monospace" font-size="10.5" fill="#334155">• zonal_manager_user_id: [FK -> users.id]</text>
+          <text x="10" y="102" font-family="monospace" font-size="10.5" fill="#334155">• region_description: Text</text>
+          <text x="10" y="118" font-family="monospace" font-size="10.5" fill="#64748B">• is_active: Boolean, timestamps</text>
+        </g>
+
+        <!-- Table: branches -->
+        <g transform="translate(15, 220)"><rect width="310" height="240" rx="6" fill="#EFF6FF" stroke="#2563EB" stroke-width="1"/>
+          <rect width="310" height="24" rx="6" fill="#1E3A8A"/><rect y="18" width="310" height="6" fill="#1E3A8A"/>
+          <text x="10" y="16" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">branches (Physical Store Counters)</text>
+          <text x="10" y="38" font-family="monospace" font-size="10.5" fill="#334155">• id: Integer [PK]</text>
+          <text x="10" y="54" font-family="monospace" font-size="10.5" fill="#334155">• zone_id: Integer [FK -> zones.id]</text>
+          <text x="10" y="70" font-family="monospace" font-size="10.5" fill="#334155">• code: String(30) [UK: CBE-RSP, etc]</text>
+          <text x="10" y="86" font-family="monospace" font-size="10.5" fill="#334155">• name: String(120) [RS Puram Main]</text>
+          <text x="10" y="102" font-family="monospace" font-size="10.5" fill="#334155">• city: String(60) [Coimbatore]</text>
+          <text x="10" y="118" font-family="monospace" font-size="10.5" fill="#334155">• address, phone_number: String</text>
+          <text x="10" y="134" font-family="monospace" font-size="10.5" fill="#334155">• branch_manager_user_id: [FK -> users.id]</text>
+          <text x="10" y="150" font-family="monospace" font-size="10.5" fill="#D97706">• escalation_overdue_minutes: Int [60]</text>
+          <text x="10" y="166" font-family="monospace" font-size="10.5" fill="#334155">• operating_hours: String(80)</text>
+          <text x="10" y="182" font-family="monospace" font-size="10.5" fill="#64748B">• is_active: Boolean, timestamps</text>
+        </g>
+
+        <!-- Table: employees -->
+        <g transform="translate(15, 480)"><rect width="310" height="170" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <rect width="310" height="24" rx="6" fill="#0F172A"/><rect y="18" width="310" height="6" fill="#0F172A"/>
+          <text x="10" y="16" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">employees (Staff Roster)</text>
+          <text x="10" y="38" font-family="monospace" font-size="10.5" fill="#334155">• id: Integer [PK]</text>
+          <text x="10" y="54" font-family="monospace" font-size="10.5" fill="#334155">• user_id: Integer [FK -> users.id, UK]</text>
+          <text x="10" y="70" font-family="monospace" font-size="10.5" fill="#334155">• branch_id: Integer [FK -> branches.id]</text>
+          <text x="10" y="86" font-family="monospace" font-size="10.5" fill="#334155">• employee_code: String(40) [UK: PH-RS01]</text>
+          <text x="10" y="102" font-family="monospace" font-size="10.5" fill="#334155">• designation: String(60) [Pharmacist]</text>
+          <text x="10" y="118" font-family="monospace" font-size="10.5" fill="#64748B">• is_active: Boolean, timestamps</text>
+        </g>
+      </g>
+
+      <!-- CLUSTER 3: CUSTOMERS & CALLS (Cyan) -->
+      <g transform="translate(720, 0)">
+        <rect width="350" height="880" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="350" height="38" rx="10" fill="#0891B2"/>
+        <rect x="0" y="26" width="350" height="12" fill="#0891B2"/>
+        <text x="15" y="24" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">3. CUSTOMERS, CALLS &amp; STT</text>
+
+        <!-- Table: customers -->
+        <g transform="translate(15, 50)"><rect width="320" height="140" rx="6" fill="#ECFEFF" stroke="#0891B2" stroke-width="1"/>
+          <rect width="320" height="24" rx="6" fill="#0891B2"/><rect y="18" width="320" height="6" fill="#0891B2"/>
+          <text x="10" y="16" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">customers (Patient Profiles)</text>
+          <text x="10" y="38" font-family="monospace" font-size="10.5" fill="#334155">• id: Integer [PK]</text>
+          <text x="10" y="54" font-family="monospace" font-size="10.5" fill="#334155">• branch_id: Integer [FK -> branches.id]</text>
+          <text x="10" y="70" font-family="monospace" font-size="10.5" fill="#334155">• phone_number: String(32) [UK, Indexed]</text>
+          <text x="10" y="86" font-family="monospace" font-size="10.5" fill="#334155">• full_name: String(120)</text>
+          <text x="10" y="102" font-family="monospace" font-size="10.5" fill="#334155">• preferred_language: String(20) [ta-en]</text>
+          <text x="10" y="118" font-family="monospace" font-size="10.5" fill="#64748B">• notes: Text, timestamps</text>
+        </g>
+
+        <!-- Table: calls -->
+        <g transform="translate(15, 210)"><rect width="320" height="250" rx="6" fill="#ECFEFF" stroke="#0891B2" stroke-width="1"/>
+          <rect width="320" height="24" rx="6" fill="#1E3A8A"/><rect y="18" width="320" height="6" fill="#1E3A8A"/>
+          <text x="10" y="16" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">calls (Phone Interaction Records)</text>
+          <text x="10" y="38" font-family="monospace" font-size="10.5" fill="#334155">• id: Integer [PK]</text>
+          <text x="10" y="54" font-family="monospace" font-size="10.5" fill="#334155">• call_reference: String(48) [UK, Indexed]</text>
+          <text x="10" y="70" font-family="monospace" font-size="10.5" fill="#334155">• branch_id: Integer [FK -> branches.id]</text>
+          <text x="10" y="86" font-family="monospace" font-size="10.5" fill="#334155">• employee_id: Integer [FK -> employees.id]</text>
+          <text x="10" y="102" font-family="monospace" font-size="10.5" fill="#334155">• customer_id: Integer [FK -> customers.id]</text>
+          <text x="10" y="118" font-family="monospace" font-size="10.5" fill="#334155">• customer_phone_snapshot: String(32)</text>
+          <text x="10" y="134" font-family="monospace" font-size="10.5" fill="#334155">• outcome_id: Integer [FK -> call_outcomes.id]</text>
+          <text x="10" y="150" font-family="monospace" font-size="10.5" fill="#334155">• call_direction: inbound | outbound</text>
+          <text x="10" y="166" font-family="monospace" font-size="10.5" fill="#334155">• attendance_status: answered | missed</text>
+          <text x="10" y="182" font-family="monospace" font-size="10.5" fill="#334155">• started_at, ended_at: DateTime(UTC)</text>
+          <text x="10" y="198" font-family="monospace" font-size="10.5" fill="#64748B">• summary, outcome_notes: Text</text>
+        </g>
+
+        <!-- Table: call_transcripts & segments -->
+        <g transform="translate(15, 480)"><rect width="320" height="220" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <rect width="320" height="24" rx="6" fill="#0F172A"/><rect y="18" width="320" height="6" fill="#0F172A"/>
+          <text x="10" y="16" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">call_transcripts &amp; segments</text>
+          <text x="10" y="38" font-family="monospace" font-size="10" fill="#334155">call_transcripts: (id PK, call_id FK UK)</text>
+          <text x="10" y="54" font-family="monospace" font-size="10" fill="#334155">• full_text: Text</text>
+          <text x="10" y="70" font-family="monospace" font-size="10" fill="#334155">• model_used: String [Faster-Whisper base]</text>
+          <text x="10" y="86" font-family="monospace" font-size="10" fill="#334155">• ai_extraction_json: JSONB (Detected items)</text>
+          <text x="10" y="106" font-family="monospace" font-size="10" fill="#334155">transcript_segments: (id PK, transcript_id FK)</text>
+          <text x="10" y="122" font-family="monospace" font-size="10" fill="#334155">• speaker_label: String (Caller / Staff)</text>
+          <text x="10" y="138" font-family="monospace" font-size="10.5" fill="#334155">• start_seconds, end_seconds: Float</text>
+          <text x="10" y="154" font-family="monospace" font-size="10.5" fill="#334155">• text: Text, confidence: Float</text>
+          <text x="10" y="174" font-family="'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#DC2626">Audio dropped; only text saved</text>
+        </g>
+
+        <!-- Table: call_outcomes -->
+        <g transform="translate(15, 715)"><rect width="320" height="100" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <rect width="320" height="22" rx="6" fill="#64748B"/><rect y="16" width="320" height="6" fill="#64748B"/>
+          <text x="10" y="15" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#FFFFFF">call_outcomes (Reference Taxonomy)</text>
+          <text x="10" y="36" font-family="monospace" font-size="10" fill="#334155">• id: Integer [PK], code: String(40) [UK]</text>
+          <text x="10" y="52" font-family="monospace" font-size="10" fill="#334155">• label: String(80), requires_followup: Bool</text>
+          <text x="10" y="68" font-family="monospace" font-size="9.5" fill="#64748B">order_placed | enquiry_resolved | followup_needed | ...</text>
+        </g>
+      </g>
+
+      <!-- CLUSTER 4: MEDICINE REQUESTS FSM (Amber) -->
+      <g transform="translate(1090, 0)">
+        <rect width="350" height="880" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="350" height="38" rx="10" fill="#D97706"/>
+        <rect x="0" y="26" width="350" height="12" fill="#D97706"/>
+        <text x="15" y="24" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">4. MEDICINE REQUESTS (FSM)</text>
+
+        <!-- Table: medicine_requests -->
+        <g transform="translate(15, 50)"><rect width="320" height="260" rx="6" fill="#FFFBEB" stroke="#D97706" stroke-width="1"/>
+          <rect width="320" height="24" rx="6" fill="#D97706"/><rect y="18" width="320" height="6" fill="#D97706"/>
+          <text x="10" y="16" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">medicine_requests (Order Header)</text>
+          <text x="10" y="38" font-family="monospace" font-size="10.5" fill="#334155">• id: Integer [PK]</text>
+          <text x="10" y="54" font-family="monospace" font-size="10.5" fill="#334155">• request_reference: String(48) [UK, Idx]</text>
+          <text x="10" y="70" font-family="monospace" font-size="10.5" fill="#334155">• branch_id: Integer [FK -> branches.id]</text>
+          <text x="10" y="86" font-family="monospace" font-size="10.5" fill="#334155">• call_id: Integer [FK -> calls.id, Nullable]</text>
+          <text x="10" y="102" font-family="monospace" font-size="10.5" fill="#334155">• customer_id: Integer [FK -> customers.id]</text>
+          <text x="10" y="118" font-family="monospace" font-size="10.5" fill="#334155">• assigned_employee_id: [FK -> employees.id]</text>
+          <text x="10" y="134" font-family="monospace" font-size="10.5" fill="#334155">• created_by_user_id: [FK -> users.id]</text>
+          <text x="10" y="150" font-family="monospace" font-size="10.5" font-weight="700" fill="#D97706">• status: new | in_progress |</text>
+          <text x="10" y="166" font-family="monospace" font-size="10.5" font-weight="700" fill="#D97706">  waiting_for_stock | resolved | closed</text>
+          <text x="10" y="182" font-family="monospace" font-size="10.5" fill="#334155">• priority: normal | high | urgent</text>
+          <text x="10" y="198" font-family="monospace" font-size="10.5" fill="#334155">• required_followup_at, resolved_at: DT</text>
+          <text x="10" y="214" font-family="monospace" font-size="10.5" fill="#64748B">• employee_notes, resolution_details: Text</text>
+        </g>
+
+        <!-- Table: medicine_request_items -->
+        <g transform="translate(15, 330)"><rect width="320" height="210" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <rect width="320" height="24" rx="6" fill="#0F172A"/><rect y="18" width="320" height="6" fill="#0F172A"/>
+          <text x="10" y="16" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">medicine_request_items (Item Detail)</text>
+          <text x="10" y="38" font-family="monospace" font-size="10.5" fill="#334155">• id: Integer [PK]</text>
+          <text x="10" y="54" font-family="monospace" font-size="10.5" fill="#334155">• request_id: [FK -> medicine_requests.id]</text>
+          <text x="10" y="70" font-family="monospace" font-size="10.5" fill="#334155">• medicine_name: String(180) [Dolo 650]</text>
+          <text x="10" y="86" font-family="monospace" font-size="10.5" fill="#334155">• strength: String(60) [650mg]</text>
+          <text x="10" y="102" font-family="monospace" font-size="10.5" fill="#334155">• dosage_form: String(40) [tablet/syrup]</text>
+          <text x="10" y="118" font-family="monospace" font-size="10.5" fill="#334155">• quantity: String(60) [2 strips]</text>
+          <text x="10" y="134" font-family="monospace" font-size="10.5" fill="#334155">• availability_status: in_stock | out_of_stock</text>
+          <text x="10" y="150" font-family="monospace" font-size="10.5" fill="#334155">• quoted_price: String(40) [MRP quote]</text>
+          <text x="10" y="166" font-family="monospace" font-size="10.5" fill="#059669">• verification_status: verified | ai_suggested</text>
+        </g>
+
+        <!-- Table: request_status_history -->
+        <g transform="translate(15, 560)"><rect width="320" height="150" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <rect width="320" height="24" rx="6" fill="#0F172A"/><rect y="18" width="320" height="6" fill="#0F172A"/>
+          <text x="10" y="16" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">request_status_history (Audit Log)</text>
+          <text x="10" y="38" font-family="monospace" font-size="10.5" fill="#334155">• id: Integer [PK]</text>
+          <text x="10" y="54" font-family="monospace" font-size="10.5" fill="#334155">• request_id: [FK -> medicine_requests.id]</text>
+          <text x="10" y="70" font-family="monospace" font-size="10.5" fill="#334155">• from_status: String(30)</text>
+          <text x="10" y="86" font-family="monospace" font-size="10.5" fill="#334155">• to_status: String(30)</text>
+          <text x="10" y="102" font-family="monospace" font-size="10.5" fill="#334155">• changed_by_user_id: [FK -> users.id]</text>
+          <text x="10" y="118" font-family="monospace" font-size="10.5" fill="#64748B">• note: Text, changed_at: DateTime(UTC)</text>
+        </g>
+      </g>
+
+      <!-- CLUSTER 5: WORKFLOW, SLA & AUDIT (Purple) -->
+      <g transform="translate(1460, 0)">
+        <rect width="360" height="880" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="360" height="38" rx="10" fill="#7C3AED"/>
+        <rect x="0" y="26" width="360" height="12" fill="#7C3AED"/>
+        <text x="15" y="24" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">5. WORKFLOW, SLA &amp; AUDIT</text>
+
+        <!-- Table: follow_ups -->
+        <g transform="translate(15, 50)"><rect width="330" height="220" rx="6" fill="#FAF5FF" stroke="#7C3AED" stroke-width="1"/>
+          <rect width="330" height="24" rx="6" fill="#7C3AED"/><rect y="18" width="330" height="6" fill="#7C3AED"/>
+          <text x="10" y="16" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">follow_ups (SLA Tasks)</text>
+          <text x="10" y="38" font-family="monospace" font-size="10.5" fill="#334155">• id: Integer [PK]</text>
+          <text x="10" y="54" font-family="monospace" font-size="10.5" fill="#334155">• branch_id: [FK -> branches.id]</text>
+          <text x="10" y="70" font-family="monospace" font-size="10.5" fill="#334155">• call_id: [FK -> calls.id, Nullable]</text>
+          <text x="10" y="86" font-family="monospace" font-size="10.5" fill="#334155">• request_id: [FK -> medicine_requests.id]</text>
+          <text x="10" y="102" font-family="monospace" font-size="10.5" fill="#334155">• assigned_employee_id: [FK -> employees.id]</text>
+          <text x="10" y="118" font-family="monospace" font-size="10.5" font-weight="700" fill="#DC2626">• due_at: DateTime(UTC) [SLA Deadline]</text>
+          <text x="10" y="134" font-family="monospace" font-size="10.5" fill="#334155">• status: pending | overdue | completed</text>
+          <text x="10" y="150" font-family="monospace" font-size="10.5" fill="#334155">• priority: normal | high | urgent</text>
+          <text x="10" y="166" font-family="monospace" font-size="10.5" fill="#64748B">• completion_notes: Text, completed_at</text>
+        </g>
+
+        <!-- Table: escalations -->
+        <g transform="translate(15, 290)"><rect width="330" height="190" rx="6" fill="#FEF2F2" stroke="#DC2626" stroke-width="1"/>
+          <rect width="330" height="24" rx="6" fill="#DC2626"/><rect y="18" width="330" height="6" fill="#DC2626"/>
+          <text x="10" y="16" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">escalations (Supervisor Breach Alerts)</text>
+          <text x="10" y="38" font-family="monospace" font-size="10.5" fill="#334155">• id: Integer [PK]</text>
+          <text x="10" y="54" font-family="monospace" font-size="10.5" fill="#334155">• follow_up_id: [FK -> follow_ups.id, CASCADE]</text>
+          <text x="10" y="70" font-family="monospace" font-size="10.5" font-weight="700" fill="#DC2626">• escalation_level: 1 (BM) | 2 (ZM) | 3 (Owner)</text>
+          <text x="10" y="86" font-family="monospace" font-size="10.5" fill="#334155">• target_role: branch_manager | zonal | owner</text>
+          <text x="10" y="102" font-family="monospace" font-size="10.5" fill="#334155">• target_user_id: [FK -> users.id, Nullable]</text>
+          <text x="10" y="118" font-family="monospace" font-size="10.5" fill="#334155">• reason: Text [Reason for SLA breach]</text>
+          <text x="10" y="134" font-family="monospace" font-size="10.5" fill="#334155">• status: open | acknowledged | resolved</text>
+          <text x="10" y="150" font-family="monospace" font-size="10.5" fill="#64748B">• triggered_at, resolved_at: DateTime</text>
+        </g>
+
+        <!-- Table: notifications -->
+        <g transform="translate(15, 500)"><rect width="330" height="150" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <rect width="330" height="24" rx="6" fill="#0F172A"/><rect y="18" width="330" height="6" fill="#0F172A"/>
+          <text x="10" y="16" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">notifications (In-App Alert Queue)</text>
+          <text x="10" y="38" font-family="monospace" font-size="10.5" fill="#334155">• id: Integer [PK]</text>
+          <text x="10" y="54" font-family="monospace" font-size="10.5" fill="#334155">• recipient_user_id: [FK -> users.id]</text>
+          <text x="10" y="70" font-family="monospace" font-size="10.5" fill="#334155">• category: reminder | escalation | system</text>
+          <text x="10" y="86" font-family="monospace" font-size="10.5" fill="#334155">• severity: info | warning | critical</text>
+          <text x="10" y="102" font-family="monospace" font-size="10" font-weight="700" fill="#059669">• dedup_key: String(160) [UK, No Spam]</text>
+          <text x="10" y="118" font-family="monospace" font-size="10.5" fill="#64748B">• title, message, is_read: Boolean</text>
+        </g>
+
+        <!-- Table: audit_logs & config -->
+        <g transform="translate(15, 670)"><rect width="330" height="140" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <rect width="330" height="24" rx="6" fill="#64748B"/><rect y="18" width="330" height="6" fill="#64748B"/>
+          <text x="10" y="16" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">audit_logs &amp; integration_configs</text>
+          <text x="10" y="40" font-family="monospace" font-size="10" fill="#334155">audit_logs: actor_user_id, action, entity_type,</text>
+          <text x="10" y="56" font-family="monospace" font-size="10" fill="#334155">entity_id, details_json, ip_address, created_at</text>
+          <text x="10" y="76" font-family="monospace" font-size="10" fill="#334155">shopaid_catalog_items: id, sku [UK], name,</text>
+          <text x="10" y="92" font-family="monospace" font-size="10" fill="#334155">strength, mrp_price, stock_status_snapshot</text>
+          <text x="10" y="110" font-family="monospace" font-size="10" fill="#64748B">app_settings: key [PK], value, updated_at</text>
+        </g>
+      </g>
+
+    </g>
+    
+    <!-- Footer -->
+    <rect x="0" y="1040" width="1920" height="40" fill="#0F172A"/>
+    <text x="50" y="1065" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="500" fill="#94A3B8">ThulasiConnect Architecture Presentation  •  Plate 04: Database Architecture &amp; Entity-Relationship Schema (26 Tables)</text>
+    <text x="1560" y="1065" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="500" fill="#94A3B8">Strict Audio Privacy Invariant: AUDIO_STORAGE_ENABLED=false</text>
+    
+  </svg>

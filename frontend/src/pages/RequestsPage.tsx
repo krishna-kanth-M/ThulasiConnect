@@ -1,9 +1,16 @@
 import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClipboardList, Eye, History, Plus, Search, Trash2 } from 'lucide-react';
+import {
+  Eye,
+  History,
+  Plus,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import { apiRequest, ApiError } from '../services/api';
 import { useAuth } from '../features/authentication/AuthContext';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import type { EmployeeOut, MedicineRequestItem, MedicineRequestOut } from '../types/api';
 import {
   Badge,
@@ -18,11 +25,22 @@ import {
   useToast,
 } from '../components/ui';
 
+const STATUS_LABELS: Record<string, string> = {
+  new: 'Requested',
+  in_progress: 'Accepted / In Progress',
+  waiting_for_stock: 'Sourcing / Transfer in Progress',
+  waiting_for_info: 'Waiting for Customer Info',
+  follow_up_required: 'Customer Notified / Callback',
+  resolved: 'Collected / Ready',
+  closed: 'Closed',
+  cancelled: 'Cancelled',
+};
+
 const STATUS_OPTIONS = [
   'new',
   'in_progress',
-  'waiting_for_info',
   'waiting_for_stock',
+  'waiting_for_info',
   'follow_up_required',
   'resolved',
   'closed',
@@ -34,6 +52,13 @@ function statusTone(status: string): 'blue' | 'amber' | 'green' | 'red' | 'neutr
   if (status === 'cancelled') return 'red';
   if (status === 'waiting_for_stock' || status === 'waiting_for_info' || status === 'follow_up_required') return 'amber';
   if (status === 'new' || status === 'in_progress') return 'blue';
+  return 'neutral';
+}
+
+function availabilityTone(avail: string): 'green' | 'red' | 'amber' | 'neutral' {
+  if (avail === 'available') return 'green';
+  if (avail === 'out_of_stock') return 'red';
+  if (avail === 'partial' || avail === 'substitute_available') return 'amber';
   return 'neutral';
 }
 
@@ -80,20 +105,23 @@ export function RequestsPage() {
   const [editFollowupAt, setEditFollowupAt] = useState('');
   const [editItems, setEditItems] = useState<MedicineRequestItem[]>([]);
 
+  const debouncedSearch = useDebouncedValue(search, 300);
+
   const params = new URLSearchParams();
-  if (search.trim()) params.set('search', search.trim());
+  if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim());
   if (statusFilter) params.set('status', statusFilter);
   if (priorityFilter) params.set('priority', priorityFilter);
   if (callIdFilter) params.set('call_id', callIdFilter);
 
   const { data: requests, isLoading, error, refetch } = useQuery({
-    queryKey: ['requests', search, statusFilter, priorityFilter, callIdFilter],
+    queryKey: ['requests', debouncedSearch, statusFilter, priorityFilter, callIdFilter],
     queryFn: () => apiRequest<MedicineRequestOut[]>(`/api/requests?${params.toString()}`),
   });
 
   const { data: employees } = useQuery({
     queryKey: ['employees'],
     queryFn: () => apiRequest<EmployeeOut[]>('/api/employees'),
+    staleTime: 300_000,
   });
 
   const openDetail = (req: MedicineRequestOut) => {
@@ -111,7 +139,7 @@ export function RequestsPage() {
     e.preventDefault();
     const validItems = items.filter((i) => i.medicine_name.trim());
     if (validItems.length === 0) {
-      notify('Add at least one medicine item.', 'error');
+      notify('Please provide at least one medicine item.', 'error');
       return;
     }
     setSaving(true);
@@ -167,12 +195,12 @@ export function RequestsPage() {
     e.preventDefault();
     if (!selected) return;
     if (editStatus === 'cancelled' && !editCancelReason.trim()) {
-      notify('Please provide a cancellation reason.', 'error');
+      notify('Please specify why this request was cancelled.', 'error');
       return;
     }
     const validEditItems = editItems.filter((i) => i.medicine_name.trim());
     if (validEditItems.length === 0) {
-      notify('Request must keep at least one medicine item.', 'error');
+      notify('Request must retain at least one medicine item.', 'error');
       return;
     }
     setSaving(true);
@@ -214,23 +242,24 @@ export function RequestsPage() {
   const canUpdate = hasPermission('requests:update_own', 'requests:update_branch');
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
-        title="Customer & Medicine Requests"
-        subtitle="Track multi-item medicine inquiries through availability checks, follow-ups, and verified resolution."
+        title="Medicine Requests"
+        subtitle="Manage customer medicine inquiries through stock checks, pharmacy sourcing, and customer collection."
         actions={
           hasPermission('requests:create') ? (
-            <Button onClick={() => setCreateOpen(true)}>
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
               <Plus className="h-4 w-4" />
-              New Medicine Request
+              <span>New Medicine Request</span>
             </Button>
           ) : undefined
         }
       />
 
-      <Card className="p-4 space-y-2">
+      {/* Filter and Search Bar */}
+      <Card className="p-4 space-y-3">
         {callIdFilter && (
-          <div className="flex items-center justify-between rounded-lg border border-[#DBE2EF] bg-[#DBE2EF]/35 px-3 py-1.5 text-xs">
+          <div className="flex items-center justify-between rounded-lg border border-[#E4E9F0] bg-[#EAF1F8] px-3 py-1.5 text-xs text-[#172B4D]">
             <span>Filtered to Call ID #{callIdFilter}</span>
             <button
               type="button"
@@ -238,7 +267,7 @@ export function RequestsPage() {
                 searchParams.delete('call_id');
                 setSearchParams(searchParams);
               }}
-              className="font-semibold text-[#3F72AF] hover:underline cursor-pointer"
+              className="font-semibold text-[#2F6BBA] hover:underline cursor-pointer"
             >
               Clear Call Filter
             </button>
@@ -246,20 +275,20 @@ export function RequestsPage() {
         )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="relative">
-            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#112D4E]/45" />
+            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#667085]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search reference, customer, phone..."
+              placeholder="Search reference, customer, medicine..."
               className={`${inputClass} pl-9`}
             />
           </div>
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={inputClass}>
-            <option value="">All Statuses</option>
+            <option value="">All Fulfillment Statuses</option>
             {STATUS_OPTIONS.map((s) => (
               <option key={s} value={s}>
-                {s.replace(/_/g, ' ')}
+                {STATUS_LABELS[s] || s.replace(/_/g, ' ')}
               </option>
             ))}
           </select>
@@ -273,69 +302,74 @@ export function RequestsPage() {
         </div>
       </Card>
 
+      {/* Requests Content */}
       {isLoading ? (
-        <LoadingState />
+        <LoadingState message="Loading medicine requests..." />
       ) : error ? (
         <ErrorBanner message={(error as Error).message} onRetry={() => void refetch()} />
       ) : !requests || requests.length === 0 ? (
         <EmptyState
-          title="No customer medicine requests found"
-          description="Requests created from the Live Call Desk or manually will appear here."
+          title="No medicine requests found"
+          description="Create a request from the Live Call Desk or using the button above."
         />
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#F9F7F7] text-xs uppercase text-[#112D4E]/65">
+              <thead className="bg-[#F6F8FB] text-xs uppercase text-[#667085]">
                 <tr>
-                  <th className="px-4 py-3">Request Ref</th>
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3">Medicines</th>
-                  <th className="px-4 py-3">Branch / Assignee</th>
-                  <th className="px-4 py-3">Priority</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Details</th>
+                  <th className="px-4 py-3 font-semibold">Request Ref</th>
+                  <th className="px-4 py-3 font-semibold">Customer</th>
+                  <th className="px-4 py-3 font-semibold">Medicines & Quantity</th>
+                  <th className="px-4 py-3 font-semibold">Branch / Staff</th>
+                  <th className="px-4 py-3 font-semibold">Priority</th>
+                  <th className="px-4 py-3 font-semibold">Fulfillment Status</th>
+                  <th className="px-4 py-3 text-right font-semibold">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#DBE2EF]">
+              <tbody className="divide-y divide-[#E4E9F0]">
                 {requests.map((r) => (
-                  <tr key={r.id} className="hover:bg-[#F9F7F7]/70">
-                    <td className="px-4 py-3 font-mono text-xs font-semibold text-[#3F72AF]">
+                  <tr key={r.id} className="hover:bg-[#F6F8FB]/60 transition-colors">
+                    <td className="px-4 py-3 font-mono text-xs font-semibold text-[#2F6BBA]">
                       {r.request_reference}
                       {r.call_reference && (
-                        <div className="text-[11px] text-[#112D4E]/55">Call: {r.call_reference}</div>
+                        <div className="text-[11px] text-[#667085]">Call: {r.call_reference}</div>
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-medium text-[#112D4E]">{r.customer_name}</div>
-                      <div className="text-xs text-[#112D4E]/60">{r.customer_phone}</div>
+                      <div className="font-semibold text-[#172B4D]">{r.customer_name}</div>
+                      <div className="text-xs text-[#667085]">{r.customer_phone}</div>
                     </td>
                     <td className="px-4 py-3 text-xs">
                       {r.items.map((item, idx) => (
-                        <div key={idx} className="font-medium text-[#112D4E]">
-                          • {item.medicine_name} {item.strength || ''}{' '}
-                          {item.quantity ? `(${item.quantity})` : ''}
+                        <div key={idx} className="flex items-center gap-1.5 py-0.5">
+                          <span className="font-medium text-[#172B4D]">• {item.medicine_name}</span>
+                          {item.strength && <span className="text-[#667085]">{item.strength}</span>}
+                          {item.quantity && <span className="text-[#667085]">({item.quantity})</span>}
+                          <Badge tone={availabilityTone(item.availability_status)}>
+                            {item.availability_status.replace(/_/g, ' ')}
+                          </Badge>
                         </div>
                       ))}
                     </td>
                     <td className="px-4 py-3 text-xs">
-                      <div className="font-medium">{r.branch_name || `Branch #${r.branch_id}`}</div>
-                      <div className="text-[#112D4E]/60">{r.assigned_employee_name || 'Unassigned'}</div>
+                      <div className="font-medium text-[#172B4D]">{r.branch_name || `Branch #${r.branch_id}`}</div>
+                      <div className="text-[#667085]">{r.assigned_employee_name || 'Unassigned'}</div>
                     </td>
                     <td className="px-4 py-3">
-                      <Badge
-                        tone={r.priority === 'urgent' ? 'red' : r.priority === 'high' ? 'amber' : 'neutral'}
-                      >
+                      <Badge tone={r.priority === 'urgent' ? 'red' : r.priority === 'high' ? 'amber' : 'neutral'}>
                         {r.priority}
                       </Badge>
                     </td>
                     <td className="px-4 py-3">
-                      <Badge tone={statusTone(r.status)}>{r.status.replace(/_/g, ' ')}</Badge>
+                      <Badge tone={statusTone(r.status)}>
+                        {STATUS_LABELS[r.status] || r.status.replace(/_/g, ' ')}
+                      </Badge>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Button size="sm" variant="outline" onClick={() => openDetail(r)}>
                         <Eye className="h-3.5 w-3.5" />
-                        Manage
+                        <span>Manage</span>
                       </Button>
                     </td>
                   </tr>
@@ -347,19 +381,36 @@ export function RequestsPage() {
       )}
 
       {/* Create Multi-Item Request Modal */}
-      <Modal open={createOpen} title="Create Customer Medicine Request" onClose={() => setCreateOpen(false)} maxWidth="max-w-2xl">
+      <Modal
+        open={createOpen}
+        title="Create Customer Medicine Request"
+        onClose={() => setCreateOpen(false)}
+        maxWidth="max-w-2xl"
+      >
         <form onSubmit={handleCreate} className="space-y-4 text-sm">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold">Customer Name *</label>
-              <input type="text" required value={customerName} onChange={(e) => setCustomerName(e.target.value)} className={inputClass} />
+              <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Customer Name *</label>
+              <input
+                type="text"
+                required
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                className={inputClass}
+              />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold">Customer Phone *</label>
-              <input type="tel" required value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} className={inputClass} />
+              <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Customer Phone *</label>
+              <input
+                type="tel"
+                required
+                value={customerPhone}
+                onChange={(e) => setCustomerPhone(e.target.value)}
+                className={inputClass}
+              />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold">Priority</label>
+              <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Priority</label>
               <select value={priority} onChange={(e) => setPriority(e.target.value as any)} className={inputClass}>
                 <option value="low">Low</option>
                 <option value="normal">Normal</option>
@@ -368,14 +419,19 @@ export function RequestsPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold">Follow-up Due (optional)</label>
-              <input type="datetime-local" value={followupDue} onChange={(e) => setFollowupDue(e.target.value)} className={inputClass} />
+              <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Follow-up Callback Time</label>
+              <input
+                type="datetime-local"
+                value={followupDue}
+                onChange={(e) => setFollowupDue(e.target.value)}
+                className={inputClass}
+              />
             </div>
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase text-[#112D4E]">Requested Medicines</span>
+              <span className="text-xs font-bold uppercase text-[#172B4D]">Requested Medicines</span>
               <Button
                 type="button"
                 size="sm"
@@ -397,11 +453,12 @@ export function RequestsPage() {
                   ])
                 }
               >
-                <Plus className="h-3.5 w-3.5" /> Add Medicine
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add Medicine</span>
               </Button>
             </div>
             {items.map((item, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-2 rounded-lg border border-[#DBE2EF] bg-[#F9F7F7] p-2.5">
+              <div key={idx} className="grid grid-cols-12 gap-2 rounded-lg border border-[#E4E9F0] bg-[#F6F8FB] p-2.5">
                 <input
                   type="text"
                   required
@@ -414,7 +471,7 @@ export function RequestsPage() {
                 />
                 <input
                   type="text"
-                  placeholder="Strength"
+                  placeholder="Strength (500mg)"
                   value={item.strength || ''}
                   onChange={(e) =>
                     setItems((prev) => prev.map((x, i) => (i === idx ? { ...x, strength: e.target.value } : x)))
@@ -423,7 +480,7 @@ export function RequestsPage() {
                 />
                 <input
                   type="text"
-                  placeholder="Quantity"
+                  placeholder="Quantity (2 strips)"
                   value={item.quantity || ''}
                   onChange={(e) =>
                     setItems((prev) => prev.map((x, i) => (i === idx ? { ...x, quantity: e.target.value } : x)))
@@ -435,7 +492,7 @@ export function RequestsPage() {
                     <button
                       type="button"
                       onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
-                      className="text-rose-600 hover:text-rose-800 cursor-pointer"
+                      className="text-[#C74646] hover:text-rose-800 cursor-pointer"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -446,124 +503,115 @@ export function RequestsPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold">Employee Notes</label>
-            <textarea rows={2} value={employeeNotes} onChange={(e) => setEmployeeNotes(e.target.value)} className={inputClass} />
+            <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Pharmacist Notes</label>
+            <textarea
+              rows={2}
+              value={employeeNotes}
+              onChange={(e) => setEmployeeNotes(e.target.value)}
+              placeholder="Counter notes, doctor recommendation, or customer instructions..."
+              className={inputClass}
+            />
           </div>
 
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-2 border-t border-[#E4E9F0]">
             <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" disabled={saving}>
-              <ClipboardList className="h-4 w-4" />
               {saving ? 'Creating...' : 'Create Request'}
             </Button>
           </div>
         </form>
       </Modal>
 
-      {/* Manage Request & Status History Modal */}
-      <Modal
-        open={Boolean(selected)}
-        title={selected ? `Request ${selected.request_reference}` : ''}
-        onClose={() => setSelected(null)}
-        maxWidth="max-w-2xl"
-      >
-        {selected && (
-          <div className="space-y-5 text-sm">
-            <div className="grid grid-cols-2 gap-3 rounded-lg bg-[#F9F7F7] p-3 text-xs">
+      {/* Request Details & Fulfillment Management Modal */}
+      {selected && (
+        <Modal
+          open={Boolean(selected)}
+          title={`Medicine Request ${selected.request_reference}`}
+          onClose={() => setSelected(null)}
+          maxWidth="max-w-3xl"
+        >
+          <form onSubmit={handleUpdate} className="space-y-4 text-sm">
+            <div className="grid grid-cols-2 gap-3 rounded-lg border border-[#E4E9F0] bg-[#F6F8FB] p-3 text-xs sm:grid-cols-4">
               <div>
-                <span className="text-[#112D4E]/60">Customer:</span>{' '}
-                <strong>
-                  {selected.customer_name} ({selected.customer_phone})
-                </strong>
+                <div className="text-[#667085]">Customer</div>
+                <div className="font-semibold text-[#172B4D] mt-0.5">{selected.customer_name}</div>
+                <div className="text-[#667085]">{selected.customer_phone}</div>
               </div>
               <div>
-                <span className="text-[#112D4E]/60">Branch:</span> <strong>{selected.branch_name}</strong>
+                <div className="text-[#667085]">Branch</div>
+                <div className="font-semibold text-[#172B4D] mt-0.5">{selected.branch_name}</div>
+                <div className="text-[#667085]">Staff: {selected.assigned_employee_name || 'Unassigned'}</div>
               </div>
-              <div className="col-span-2">
-                <span className="text-[#112D4E]/60">Items:</span>
-                <div className="mt-1 space-y-1">
-                  {selected.items.map((i) => (
-                    <div key={i.id} className="flex items-center justify-between rounded border border-[#DBE2EF] bg-white px-2.5 py-1.5">
-                      <span>
-                        <strong>{i.medicine_name}</strong> {i.strength || ''} {i.dosage_form || ''}{' '}
-                        {i.quantity ? `• Qty: ${i.quantity}` : ''}
-                      </span>
-                      <Badge tone="blue">{i.availability_status.replace(/_/g, ' ')}</Badge>
-                    </div>
-                  ))}
+              <div>
+                <div className="text-[#667085]">Current Status</div>
+                <div className="mt-0.5">
+                  <Badge tone={statusTone(selected.status)}>
+                    {STATUS_LABELS[selected.status] || selected.status.replace(/_/g, ' ')}
+                  </Badge>
+                </div>
+              </div>
+              <div>
+                <div className="text-[#667085]">Priority</div>
+                <div className="mt-0.5">
+                  <Badge
+                    tone={
+                      selected.priority === 'urgent'
+                        ? 'red'
+                        : selected.priority === 'high'
+                        ? 'amber'
+                        : 'neutral'
+                    }
+                  >
+                    {selected.priority}
+                  </Badge>
                 </div>
               </div>
             </div>
 
-            {canUpdate && (
-              <form onSubmit={handleUpdate} className="space-y-3 border-t border-[#DBE2EF] pt-4 text-xs">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold uppercase text-[#112D4E]">Edit Medicine Items</span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        setEditItems((prev) => [
-                          ...prev,
-                          {
-                            medicine_name: '',
-                            strength: '',
-                            dosage_form: '',
-                            quantity: '',
-                            availability_status: 'unknown',
-                            price_inquiry: false,
-                            quoted_price: '',
-                            verification_status: 'employee_confirmed',
-                            notes: '',
-                          },
-                        ])
-                      }
-                    >
-                      <Plus className="h-3.5 w-3.5" /> Add Item
-                    </Button>
-                  </div>
-                  {editItems.map((it, idx) => (
-                    <div key={idx} className="grid grid-cols-12 gap-1.5 rounded-lg border border-[#DBE2EF] bg-[#F9F7F7] p-2">
+            {/* Medicines List with Availability Controls */}
+            <div className="space-y-2">
+              <div className="text-xs font-bold uppercase text-[#172B4D]">Requested Medicine Items</div>
+              <div className="space-y-2">
+                {editItems.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-1 gap-2 rounded-lg border border-[#E4E9F0] bg-white p-3 sm:grid-cols-12"
+                  >
+                    <div className="sm:col-span-4">
+                      <label className="text-[10px] font-semibold text-[#667085] block">Medicine Name</label>
                       <input
                         type="text"
-                        required
-                        placeholder="Medicine *"
-                        value={it.medicine_name}
+                        disabled={!canUpdate}
+                        value={item.medicine_name}
                         onChange={(e) =>
                           setEditItems((prev) =>
                             prev.map((x, i) => (i === idx ? { ...x, medicine_name: e.target.value } : x)),
                           )
                         }
-                        className={`${inputClass} col-span-4`}
+                        className={inputClass}
                       />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="text-[10px] font-semibold text-[#667085] block">Strength</label>
                       <input
                         type="text"
-                        placeholder="Strength"
-                        value={it.strength || ''}
+                        disabled={!canUpdate}
+                        value={item.strength || ''}
                         onChange={(e) =>
                           setEditItems((prev) =>
                             prev.map((x, i) => (i === idx ? { ...x, strength: e.target.value } : x)),
                           )
                         }
-                        className={`${inputClass} col-span-2`}
+                        className={inputClass}
                       />
-                      <input
-                        type="text"
-                        placeholder="Qty"
-                        value={it.quantity || ''}
-                        onChange={(e) =>
-                          setEditItems((prev) =>
-                            prev.map((x, i) => (i === idx ? { ...x, quantity: e.target.value } : x)),
-                          )
-                        }
-                        className={`${inputClass} col-span-2`}
-                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="text-[10px] font-semibold text-[#667085] block">Availability</label>
                       <select
-                        value={it.availability_status}
+                        disabled={!canUpdate}
+                        value={item.availability_status}
                         onChange={(e) =>
                           setEditItems((prev) =>
                             prev.map((x, i) =>
@@ -571,133 +619,139 @@ export function RequestsPage() {
                             ),
                           )
                         }
-                        className={`${inputClass} col-span-3`}
+                        className={inputClass}
                       >
-                        <option value="unknown">Unknown</option>
-                        <option value="available">Available</option>
+                        <option value="available">Available in Branch</option>
                         <option value="out_of_stock">Out of Stock</option>
-                        <option value="order_required">Order Required</option>
-                        <option value="partial">Partial</option>
-                      </select>
-                      <div className="col-span-1 flex items-center justify-center">
-                        {editItems.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => setEditItems((prev) => prev.filter((_, i) => i !== idx))}
-                            aria-label="Remove medicine item"
-                            className="text-rose-600 hover:text-rose-800 cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div>
-                    <label className="mb-1 block font-semibold">Workflow Status</label>
-                    <select value={editStatus} onChange={(e) => setEditStatus(e.target.value)} className={inputClass}>
-                      {STATUS_OPTIONS.map((s) => (
-                        <option key={s} value={s}>
-                          {s.replace(/_/g, ' ')}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block font-semibold">Follow-up Target</label>
-                    <input
-                      type="datetime-local"
-                      value={editFollowupAt}
-                      onChange={(e) => setEditFollowupAt(e.target.value)}
-                      className={inputClass}
-                    />
-                  </div>
-                  {hasPermission('requests:assign_branch') && (
-                    <div>
-                      <label className="mb-1 block font-semibold">Assigned Employee</label>
-                      <select value={editAssignee} onChange={(e) => setEditAssignee(e.target.value)} className={inputClass}>
-                        <option value="">Unassigned</option>
-                        {(employees || []).map((emp) => (
-                          <option key={emp.id} value={emp.id}>
-                            {emp.full_name} ({emp.employee_code})
-                          </option>
-                        ))}
+                        <option value="substitute_available">Substitute Available</option>
+                        <option value="partial">Partial Stock</option>
+                        <option value="unknown">Stock Unknown</option>
                       </select>
                     </div>
-                  )}
-                </div>
-
-                {editStatus === 'cancelled' && (
-                  <div>
-                    <label className="mb-1 block font-semibold text-rose-700">Cancellation Reason *</label>
-                    <input
-                      type="text"
-                      required
-                      value={editCancelReason}
-                      onChange={(e) => setEditCancelReason(e.target.value)}
-                      placeholder="Explain why request was cancelled..."
-                      className={inputClass}
-                    />
-                  </div>
-                )}
-
-                <div>
-                  <label className="mb-1 block font-semibold">Resolution Details</label>
-                  <input
-                    type="text"
-                    value={editResolution}
-                    onChange={(e) => setEditResolution(e.target.value)}
-                    placeholder="Stock confirmed, customer informed, order reserved..."
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold">Status Change Note</label>
-                  <input
-                    type="text"
-                    value={editNote}
-                    onChange={(e) => setEditNote(e.target.value)}
-                    placeholder="Optional note logged to status history..."
-                    className={inputClass}
-                  />
-                </div>
-                <div className="flex justify-end">
-                  <Button type="submit" size="sm" disabled={saving}>
-                    {saving ? 'Updating...' : 'Save Status Update'}
-                  </Button>
-                </div>
-              </form>
-            )}
-
-            <div className="border-t border-[#DBE2EF] pt-4">
-              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase text-[#112D4E]">
-                <History className="h-3.5 w-3.5 text-[#3F72AF]" />
-                Status Change History
-              </h3>
-              <div className="space-y-2">
-                {selected.status_history.map((h) => (
-                  <div key={h.id} className="rounded-lg border border-[#DBE2EF] bg-[#F9F7F7] px-3 py-2 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold">
-                        {h.from_status ? `${h.from_status.replace(/_/g, ' ')} → ` : ''}
-                        {h.to_status.replace(/_/g, ' ')}
-                      </span>
-                      <span className="text-[11px] text-[#112D4E]/60">
-                        {new Date(h.changed_at).toLocaleString()}
-                      </span>
+                    <div className="sm:col-span-3">
+                      <label className="text-[10px] font-semibold text-[#667085] block">Quoted Price (Rs)</label>
+                      <input
+                        type="text"
+                        disabled={!canUpdate}
+                        placeholder="e.g. 150.00"
+                        value={item.quoted_price || ''}
+                        onChange={(e) =>
+                          setEditItems((prev) =>
+                            prev.map((x, i) => (i === idx ? { ...x, quoted_price: e.target.value } : x)),
+                          )
+                        }
+                        className={inputClass}
+                      />
                     </div>
-                    {h.note && <div className="mt-0.5 text-[#112D4E]/75">{h.note}</div>}
-                    {h.changed_by_name && <div className="text-[11px] text-[#112D4E]/55">By {h.changed_by_name}</div>}
                   </div>
                 ))}
               </div>
             </div>
-          </div>
-        )}
-      </Modal>
+
+            {/* Status Transition & Accountability */}
+            {canUpdate && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Change Fulfillment Status</label>
+                  <select value={editStatus} onChange={(e) => setEditStatus(e.target.value)} className={inputClass}>
+                    {STATUS_OPTIONS.map((s) => (
+                      <option key={s} value={s}>
+                        {STATUS_LABELS[s] || s.replace(/_/g, ' ')}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Assign Staff Member</label>
+                  <select value={editAssignee} onChange={(e) => setEditAssignee(e.target.value)} className={inputClass}>
+                    <option value="">Unassigned</option>
+                    {(employees || []).map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.full_name} ({emp.employee_code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
+            {/* Cancellation reason if marked cancelled */}
+            {editStatus === 'cancelled' && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#C74646]">Mandatory Cancellation Reason *</label>
+                <textarea
+                  rows={2}
+                  required
+                  value={editCancelReason}
+                  onChange={(e) => setEditCancelReason(e.target.value)}
+                  placeholder="State why customer cancelled (e.g. found elsewhere, customer changed mind)..."
+                  className={inputClass}
+                />
+              </div>
+            )}
+
+            {/* Resolution Details */}
+            {(editStatus === 'resolved' || editStatus === 'closed') && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#16845B]">Collection / Resolution Notes</label>
+                <textarea
+                  rows={2}
+                  value={editResolution}
+                  onChange={(e) => setEditResolution(e.target.value)}
+                  placeholder="Record fulfillment details (e.g., customer collected prescription at counter)..."
+                  className={inputClass}
+                />
+              </div>
+            )}
+
+            {/* Status Change Note */}
+            {canUpdate && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Status Update Note</label>
+                <input
+                  type="text"
+                  value={editNote}
+                  onChange={(e) => setEditNote(e.target.value)}
+                  placeholder="Add note for the audit timeline..."
+                  className={inputClass}
+                />
+              </div>
+            )}
+
+            {/* Status History Timeline */}
+            <div className="space-y-2 border-t border-[#E4E9F0] pt-3">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#172B4D]">
+                <History className="h-3.5 w-3.5 text-[#2F6BBA]" />
+                <span>Audit Status History</span>
+              </div>
+              <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                {selected.status_history.map((h) => (
+                  <div key={h.id} className="flex items-center justify-between rounded bg-[#F6F8FB] px-2.5 py-1.5 text-xs">
+                    <div>
+                      <Badge tone={statusTone(h.to_status)}>{STATUS_LABELS[h.to_status] || h.to_status}</Badge>
+                      <span className="ml-2 text-[#667085]">{h.note || 'Status updated'}</span>
+                    </div>
+                    <span className="font-mono text-[10px] text-[#667085]">
+                      {new Date(h.changed_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-[#E4E9F0] pt-2">
+              <Button type="button" variant="outline" onClick={() => setSelected(null)}>
+                Close
+              </Button>
+              {canUpdate && (
+                <Button type="submit" disabled={saving}>
+                  {saving ? 'Saving...' : 'Save Changes'}
+                </Button>
+              )}
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

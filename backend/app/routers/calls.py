@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.audit import write_audit_log
 from app.core.database import get_db
-from app.core.rbac import AuthContext, get_current_user, require_permissions
+from app.core.rbac import ROLE_OWNER, AuthContext, get_current_user, require_permissions
 from app.models.identity import Employee
 from app.models.operations import (
     Call,
@@ -31,6 +31,7 @@ from app.schemas.operations import (
     TranscriptSaveIn,
     TranscriptSegmentOut,
 )
+from app.services.transcription_service import transcription_service
 
 router = APIRouter(prefix="/api", tags=["Calls & Transcripts"])
 
@@ -58,45 +59,73 @@ def _assert_can_view_call(ctx: AuthContext, call: Call) -> None:
     if ctx.scope_level == "org":
         return
     if ctx.scope_level == "self":
-        if call.employee_id != ctx.employee_id:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You may only access your own calls.")
+        if not ctx.can_access_branch(call.branch_id) or call.employee_id != ctx.employee_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You may only access your own branch calls.")
         return
     if not ctx.can_access_branch(call.branch_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Call belongs to an unauthorized branch.")
 
 
-def _serialize_call(db: Session, call: Call) -> CallOut:
-    req_count = db.scalar(select(func.count(MedicineRequest.id)).where(MedicineRequest.call_id == call.id)) or 0
-    fu_count = db.scalar(select(func.count(FollowUp.id)).where(FollowUp.call_id == call.id)) or 0
-    has_tr = db.scalar(select(CallTranscript.id).where(CallTranscript.call_id == call.id)) is not None
-    emp_name = call.employee.user.full_name if (call.employee and call.employee.user) else None
-    return CallOut(
-        id=call.id,
-        call_reference=call.call_reference,
-        branch_id=call.branch_id,
-        branch_name=call.branch.name if call.branch else None,
-        employee_id=call.employee_id,
-        employee_name=emp_name,
-        customer_id=call.customer_id,
-        customer_name=call.customer_name_snapshot or (call.customer.full_name if call.customer else None),
-        customer_phone=call.customer_phone_snapshot or (call.customer.phone_number if call.customer else None),
-        call_direction=call.call_direction,
-        call_source_type=call.call_source_type,
-        attendance_status=call.attendance_status,
-        registration_status=call.registration_status,
-        outcome_id=call.outcome_id,
-        outcome_code=call.outcome.code if call.outcome else None,
-        outcome_label=call.outcome.label if call.outcome else None,
-        outcome_notes=call.outcome_notes,
-        summary=call.summary,
-        detected_language=call.detected_language,
-        has_transcript=has_tr,
-        request_count=req_count,
-        followup_count=fu_count,
-        started_at=call.started_at,
-        ended_at=call.ended_at,
-        created_at=call.created_at,
+def _serialize_calls_batch(db: Session, calls: list[Call]) -> list[CallOut]:
+    if not calls:
+        return []
+    call_ids = [c.id for c in calls]
+    req_rows = db.execute(
+        select(MedicineRequest.call_id, func.count(MedicineRequest.id))
+        .where(MedicineRequest.call_id.in_(call_ids))
+        .group_by(MedicineRequest.call_id)
+    ).all()
+    req_counts = {cid: int(cnt) for cid, cnt in req_rows if cid is not None}
+
+    fu_rows = db.execute(
+        select(FollowUp.call_id, func.count(FollowUp.id))
+        .where(FollowUp.call_id.in_(call_ids))
+        .group_by(FollowUp.call_id)
+    ).all()
+    fu_counts = {cid: int(cnt) for cid, cnt in fu_rows if cid is not None}
+
+    tr_call_ids = set(
+        db.scalars(select(CallTranscript.call_id).where(CallTranscript.call_id.in_(call_ids))).all()
     )
+
+    result: list[CallOut] = []
+    for call in calls:
+        emp_name = call.employee.user.full_name if (call.employee and call.employee.user) else None
+        result.append(
+            CallOut(
+                id=call.id,
+                call_reference=call.call_reference,
+                branch_id=call.branch_id,
+                branch_name=call.branch.name if call.branch else None,
+                employee_id=call.employee_id,
+                employee_name=emp_name,
+                customer_id=call.customer_id,
+                customer_name=call.customer_name_snapshot or (call.customer.full_name if call.customer else None),
+                customer_phone=call.customer_phone_snapshot or (call.customer.phone_number if call.customer else None),
+                call_direction=call.call_direction,
+                call_source_type=call.call_source_type,
+                audio_input_type=call.audio_input_type,
+                attendance_status=call.attendance_status,
+                registration_status=call.registration_status,
+                outcome_id=call.outcome_id,
+                outcome_code=call.outcome.code if call.outcome else None,
+                outcome_label=call.outcome.label if call.outcome else None,
+                outcome_notes=call.outcome_notes,
+                summary=call.summary,
+                detected_language=call.detected_language,
+                has_transcript=call.id in tr_call_ids,
+                request_count=req_counts.get(call.id, 0),
+                followup_count=fu_counts.get(call.id, 0),
+                started_at=call.started_at,
+                ended_at=call.ended_at,
+                created_at=call.created_at,
+            )
+        )
+    return result
+
+
+def _serialize_call(db: Session, call: Call) -> CallOut:
+    return _serialize_calls_batch(db, [call])[0]
 
 
 def _serialize_transcript(tr: CallTranscript) -> TranscriptOut:
@@ -120,6 +149,11 @@ def _serialize_transcript(tr: CallTranscript) -> TranscriptOut:
                 language=s.language,
                 confidence=s.confidence,
                 is_edited=s.is_edited,
+                translated_text_en=s.translated_text_en,
+                translation_status=s.translation_status,
+                translation_model=s.translation_model,
+                translation_error=s.translation_error,
+                translation_updated_at=s.translation_updated_at,
             )
             for s in tr.segments
         ],
@@ -157,6 +191,7 @@ def list_calls(
     date_from: datetime | None = Query(default=None),
     date_to: datetime | None = Query(default=None),
     limit: int = Query(default=100, ge=1, le=300),
+    offset: int = Query(default=0, ge=0),
     ctx: AuthContext = Depends(
         require_permissions("calls:read_own", "calls:read_branch", "calls:read_zone", "calls:read_org")
     ),
@@ -216,8 +251,8 @@ def list_calls(
             )
         )
 
-    calls = db.scalars(stmt.limit(limit)).unique().all()
-    return [_serialize_call(db, c) for c in calls]
+    calls = db.scalars(stmt.offset(offset).limit(limit)).unique().all()
+    return _serialize_calls_batch(db, list(calls))
 
 
 @router.post("/calls", response_model=CallDetailOut, status_code=status.HTTP_201_CREATED)
@@ -227,6 +262,11 @@ def create_call(
     ctx: AuthContext = Depends(require_permissions("calls:create")),
     db: Session = Depends(get_db),
 ) -> CallDetailOut:
+    if ROLE_OWNER in ctx.roles:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Owners cannot initiate or register live customer interactions.",
+        )
     # Guardrail: Verified telephony integration calls cannot be spoofed as manual browser entries
     if payload.call_source_type == "verified_telephony_integration" and not ctx.has_permission("admin:integrations"):
         raise HTTPException(
@@ -250,6 +290,11 @@ def create_call(
         customer = db.get(Customer, payload.customer_id)
         if not customer:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found.")
+        if customer.branch_id is not None and not ctx.can_access_branch(customer.branch_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Cannot link a customer from an unauthorized branch.",
+            )
     elif payload.customer_phone and payload.customer_name:
         phone_clean = payload.customer_phone.strip()
         customer = db.scalar(
@@ -281,6 +326,7 @@ def create_call(
         customer_phone_snapshot=(payload.customer_phone.strip() if payload.customer_phone else (customer.phone_number if customer else None)),
         call_direction=payload.call_direction,
         call_source_type=payload.call_source_type,
+        audio_input_type=payload.audio_input_type,
         attendance_status=payload.attendance_status,
         registration_status=payload.registration_status,
         outcome_id=outcome_id,
@@ -358,6 +404,11 @@ def update_call(
     ctx: AuthContext = Depends(require_permissions("calls:update_own", "calls:update_branch")),
     db: Session = Depends(get_db),
 ) -> CallDetailOut:
+    if ROLE_OWNER in ctx.roles:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Owners cannot modify live call sessions.",
+        )
     call = db.get(Call, call_id)
     if not call:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Call not found.")
@@ -376,6 +427,8 @@ def update_call(
         call.customer_phone_snapshot = payload.customer_phone.strip() or None
     if payload.call_direction is not None:
         call.call_direction = payload.call_direction
+    if payload.audio_input_type is not None:
+        call.audio_input_type = payload.audio_input_type
     if payload.attendance_status is not None:
         call.attendance_status = payload.attendance_status
     if payload.registration_status is not None:
@@ -420,6 +473,11 @@ def save_call_transcript(
     db: Session = Depends(get_db),
 ) -> TranscriptOut:
     """Save or update text-only transcript and timestamped segments (zero audio stored)."""
+    if ROLE_OWNER in ctx.roles:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Owners cannot access or submit live transcription sessions.",
+        )
     call = db.get(Call, call_id)
     if not call:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Call not found.")
@@ -436,7 +494,7 @@ def save_call_transcript(
             call_id=call.id,
             full_text=full_text,
             language_detected=payload.language_detected,
-            model_used=payload.model_used or "faster-whisper-base-cpu-int8",
+            model_used=payload.model_used or transcription_service.get_default_model_identifier(),
             average_confidence=payload.average_confidence,
             review_status=payload.review_status,
             ai_extraction_json=payload.ai_extraction_json,
@@ -483,6 +541,11 @@ def save_call_transcript(
                 language=seg.language or payload.language_detected,
                 confidence=seg.confidence,
                 is_edited=seg.is_edited,
+                translated_text_en=seg.translated_text_en,
+                translation_status=seg.translation_status,
+                translation_model=seg.translation_model,
+                translation_error=seg.translation_error,
+                translation_updated_at=seg.translation_updated_at,
             )
         )
 

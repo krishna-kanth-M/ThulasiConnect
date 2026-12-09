@@ -7,6 +7,9 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.audit import write_audit_log
 from app.core.database import get_db
 from app.core.rbac import (
+    ALLOWED_APP_ROLES,
+    OWNER_FORBIDDEN_PERMISSIONS,
+    ROLE_OWNER,
     AuthContext,
     load_user_with_rbac,
     require_permissions,
@@ -60,7 +63,7 @@ def list_users(
     users = db.scalars(stmt).unique().all()
     results: list[UserSummary] = []
     for u in users:
-        uctx = resolve_auth_context(db, u)
+        uctx = resolve_auth_context(db, u, strict_active_role=False)
         if is_active is not None and u.is_active != is_active:
             continue
         if branch_id is not None and u.branch_id != branch_id:
@@ -90,6 +93,12 @@ def create_user(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Specified branch does not exist.")
     if payload.zone_id is not None and db.get(Zone, payload.zone_id) is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Specified zone does not exist.")
+
+    if not payload.role_codes or not set(payload.role_codes).issubset(ALLOWED_APP_ROLES):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Allowed roles are strictly: pharmacist, branch_manager, owner.",
+        )
 
     roles = db.scalars(select(Role).where(Role.code.in_(payload.role_codes))).all()
     if len(roles) != len(set(payload.role_codes)):
@@ -222,8 +231,11 @@ def update_user(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="You cannot modify your own assigned roles.",
             )
-        if not payload.role_codes:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User must have at least one role.")
+        if not payload.role_codes or not set(payload.role_codes).issubset(ALLOWED_APP_ROLES):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Allowed roles are strictly: pharmacist, branch_manager, owner.",
+            )
         roles = db.scalars(select(Role).where(Role.code.in_(payload.role_codes))).all()
         if len(roles) != len(set(payload.role_codes)):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid role code provided.")
@@ -273,6 +285,7 @@ def list_roles(
         db.scalars(
             select(Role)
             .options(joinedload(Role.role_permissions).joinedload(RolePermission.permission))
+            .where(Role.code.in_(sorted(ALLOWED_APP_ROLES)))
             .order_by(Role.hierarchy_level.asc())
         )
         .unique()
@@ -312,11 +325,25 @@ def update_role_permissions(
     if not role:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Role not found.")
 
-    if role.code == "system_admin" and "admin:roles" not in set(payload.permission_codes):
+    if role.code not in ALLOWED_APP_ROLES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot revoke 'admin:roles' from the system_admin role (prevents administrative lockout).",
+            detail="Legacy roles cannot be modified under Version 1 policy.",
         )
+
+    perm_set = set(payload.permission_codes)
+    if role.code == ROLE_OWNER:
+        if "admin:roles" not in perm_set or "admin:users" not in perm_set:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot revoke 'admin:roles' or 'admin:users' from the owner role (prevents lockout).",
+            )
+        forbidden = sorted(OWNER_FORBIDDEN_PERMISSIONS.intersection(perm_set))
+        if forbidden:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Cannot grant live communication/interaction permissions to owner: {', '.join(forbidden)}.",
+            )
 
     perms = db.scalars(select(Permission).where(Permission.code.in_(payload.permission_codes))).all()
     if len(perms) != len(set(payload.permission_codes)):

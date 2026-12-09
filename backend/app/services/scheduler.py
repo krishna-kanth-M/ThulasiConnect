@@ -110,9 +110,9 @@ class EscalationScheduler:
 
     async def _loop(self) -> None:
         assert self._stop_event is not None
-        # Brief initial delay so startup requests complete without lock contention
+        # Initial delay so cold-start auth/dashboard requests complete without scheduler lock contention
         try:
-            await asyncio.wait_for(self._stop_event.wait(), timeout=2.0)
+            await asyncio.wait_for(self._stop_event.wait(), timeout=15.0)
             return
         except TimeoutError:
             pass

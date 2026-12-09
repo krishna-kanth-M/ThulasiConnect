@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -30,6 +31,13 @@ class Settings(BaseSettings):
     backend_port: int = 8000
     cors_allowed_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
 
+    # Authentication Rate Limiting
+    rate_limit_enabled: bool = True
+    login_rate_limit_max_attempts: int = 8
+    login_rate_limit_window_seconds: int = 300
+    reset_rate_limit_max_attempts: int = 5
+    reset_rate_limit_window_seconds: int = 300
+
     # Database
     database_url: str = "postgresql+psycopg://postgres@127.0.0.1:5432/thulasiconnect_dev"
 
@@ -47,6 +55,22 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen2.5:1.5b"
     ollama_request_timeout_seconds: int = 45
+
+    # Speech-to-Text provider selection & fallback policy
+    # Note: Keep "faster_whisper" as default until live Sarvam functional tests pass and cutover is approved.
+    transcription_provider: Literal["sarvam", "faster_whisper", "indiaspeaks"] = "faster_whisper"
+    transcription_fallback_enabled: bool = False
+
+    # Sarvam AI Saaras v4 Realtime Streaming (backend-only secret, never expose to VITE_* or responses)
+    sarvam_api_key: str = ""
+    sarvam_ws_url: str = "wss://api.sarvam.ai/speech-to-text-realtime/ws"
+    sarvam_stt_model: str = "saaras:v4"
+    sarvam_sample_rate: int = 16000
+    sarvam_endpointing: Literal["vad", "manual"] = "vad"
+    sarvam_reconnect_max_attempts: int = 3
+    sarvam_buffer_max_seconds: int = 4
+    sarvam_chunk_bytes: int = 3200
+    sarvam_keyterms_csv: str = ""
 
     # Faster-Whisper local CPU INT8 STT (in-memory only)
     whisper_model_size: str = "base"
@@ -80,3 +104,46 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+_INSECURE_SECRET_MARKERS = (
+    "dev-only",
+    "replace",
+    "change-me",
+    "changeme",
+    "insecure",
+    "default",
+    "placeholder",
+    "secret",
+)
+
+
+def validate_production_security(settings: Settings) -> None:
+    """Fail closed at startup when APP_ENV=production uses missing, short, or placeholder secrets."""
+    if (settings.app_env or "").strip().lower() != "production":
+        return
+
+    for field_name in ("app_secret_key", "jwt_secret_key"):
+        val = (getattr(settings, field_name, "") or "").strip()
+        lower = val.lower()
+        if not val or len(val) < 32 or any(marker in lower for marker in _INSECURE_SECRET_MARKERS):
+            raise RuntimeError(
+                f"Security configuration error: {field_name.upper()} must be a strong (>=32 chars), non-placeholder secret in production."
+            )
+
+    if (settings.transcription_provider or "").strip().lower() == "sarvam":
+        sarvam_key = (settings.sarvam_api_key or "").strip()
+        sarvam_lower = sarvam_key.lower()
+        if (
+            not sarvam_key
+            or len(sarvam_key) < 16
+            or any(marker in sarvam_lower for marker in _INSECURE_SECRET_MARKERS)
+        ):
+            raise RuntimeError(
+                "Security configuration error: SARVAM_API_KEY must be a non-placeholder key in production when TRANSCRIPTION_PROVIDER=sarvam."
+            )
+
+    if "*" in settings.cors_origins_list:
+        raise RuntimeError(
+            "Security configuration error: CORS_ALLOWED_ORIGINS cannot contain '*' wildcard in production."
+        )

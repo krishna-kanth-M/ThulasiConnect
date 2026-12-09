@@ -86,6 +86,8 @@ class Call(Base):
     call_source_type: Mapped[str] = mapped_column(
         String(40), default="manual_telephone_call", nullable=False, index=True
     )
+    # Generic privacy-safe category: laptop_builtin | bluetooth_headset | external_mic | unspecified
+    audio_input_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
     # attended | missed | unregistered | abandoned (for verified telephony or logged missed calls)
     attendance_status: Mapped[str] = mapped_column(String(24), default="attended", nullable=False)
     # draft | registered | completed | unregistered
@@ -184,6 +186,12 @@ class TranscriptSegment(Base):
     language: Mapped[str | None] = mapped_column(String(24), nullable=True)
     confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
     is_edited: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    translated_text_en: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # pending | processing | completed | failed | outdated
+    translation_status: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    translation_model: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    translation_error: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    translation_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     transcript: Mapped["CallTranscript"] = relationship("CallTranscript", back_populates="segments")

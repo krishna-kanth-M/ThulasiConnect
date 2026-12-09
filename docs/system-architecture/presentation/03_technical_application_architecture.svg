@@ -1,0 +1,256 @@
+<svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+    
+  <defs>
+    <filter id="card-shadow" x="-3%" y="-3%" width="106%" height="108%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-navy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#1E3A8A"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#D97706"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#7C3AED"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+    <rect width="1920" height="1080" fill="#F8FAFC"/>
+    
+    <!-- Top Header Bar -->
+    <rect x="0" y="0" width="1920" height="90" fill="#0F172A"/>
+    <rect x="0" y="86" width="1920" height="4" fill="#2563EB"/>
+    
+    <text x="50" y="42" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="24" font-weight="800" fill="#FFFFFF" letter-spacing="0.5">THULASICONNECT</text>
+    <text x="260" y="42" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#93C5FD">|  TECHNICAL ARCHITECTURE  •  PLATE 03</text>
+    <text x="50" y="68" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#E2E8F0">Technical Application Architecture — Subsystem Components, Ingress, Security &amp; Engine Internals</text>
+    
+    <rect x="1650" y="28" width="220" height="34" rx="17" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+    <circle cx="1670" cy="45" r="5" fill="#10B981"/>
+    <text x="1685" y="50" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#E2E8F0">Enterprise Ready • v1.0</text>
+    
+    
+    <g transform="translate(50, 115)">
+      
+      <!-- SUB-BLOCK A: FRONTEND INTERNALS (Top) -->
+      <g transform="translate(0, 0)">
+        <rect width="1820" height="230" rx="8" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="8" height="230" rx="4" fill="#1E3A8A"/>
+        <text x="25" y="28" font-family="'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#1E3A8A">FRONTEND CLIENT SUBSYSTEM (REACT 18.3 / VITE 6.4 SPA)</text>
+        <text x="25" y="48" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="500" fill="#64748B">Browser-side state management, query caching, route protection, and live PCM audio capture</text>
+
+        <!-- Columns inside Frontend -->
+        <g transform="translate(25, 65)"><rect width="320" height="145" rx="6" fill="#EFF6FF" stroke="#2563EB" stroke-width="1"/>
+          <text x="15" y="24" font-family="'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#1E3A8A">1. Routing &amp; Route Guarding</text>
+          <text x="15" y="46" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• BrowserRouter (Vite basename)</text>
+          <text x="15" y="66" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• ProtectedRoute (useAuth session check)</text>
+          <text x="15" y="86" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• hasPermission(...permissions) gate</text>
+          <text x="15" y="106" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• PublicOnlyRoute for /login</text>
+          <text x="15" y="126" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#DC2626">Unauthorized users redirected to /</text>
+        </g>
+
+        <g transform="translate(365, 65)"><rect width="320" height="145" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <text x="15" y="24" font-family="'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#0F172A">2. State &amp; Session Management</text>
+          <text x="15" y="46" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• AuthContext &amp; AuthProvider</text>
+          <text x="15" y="66" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• User state, active role, allowed branches</text>
+          <text x="15" y="86" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• TanStack QueryClient (retry: 1)</text>
+          <text x="15" y="106" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• ToastProvider notification context</text>
+          <text x="15" y="126" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#059669">Optimistic UI updates for fast counter</text>
+        </g>
+
+        <g transform="translate(705, 65)"><rect width="360" height="145" rx="6" fill="#FEF2F2" stroke="#DC2626" stroke-width="1"/>
+          <text x="15" y="24" font-family="'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#DC2626">3. Client Security &amp; Token Storage</text>
+          <text x="15" y="46" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• isValidJwtFormat(token) check</text>
+          <text x="15" y="66" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• Rejects non-JWT / arbitrary mock strings</text>
+          <text x="15" y="86" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• Token stored in localStorage (tc_access_token)</text>
+          <text x="15" y="106" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• Automatic token purge on 401 or invalid</text>
+          <text x="15" y="126" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#DC2626">Zero Mock Auth in Production Bundle</text>
+        </g>
+
+        <g transform="translate(1085, 65)"><rect width="350" height="145" rx="6" fill="#EFF6FF" stroke="#2563EB" stroke-width="1"/>
+          <text x="15" y="24" font-family="'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#1E3A8A">4. Network &amp; WebSocket Client</text>
+          <text x="15" y="46" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• apiRequest() typed Fetch wrapper</text>
+          <text x="15" y="66" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• Injects Authorization: Bearer &lt;token&gt;</text>
+          <text x="15" y="86" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• WebSocket Live Desk client (wss://)</text>
+          <text x="15" y="106" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• 16 kHz Mono PCM audio streaming</text>
+          <text x="15" y="126" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#2563EB">downloadCsvReport() export utility</text>
+        </g>
+
+        <g transform="translate(1455, 65)"><rect width="340" height="145" rx="6" fill="#FAF5FF" stroke="#7C3AED" stroke-width="1"/>
+          <text x="15" y="24" font-family="'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#7C3AED">5. Presentation Component Views</text>
+          <text x="15" y="46" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• LiveCallDeskPage (Real-time transcription)</text>
+          <text x="15" y="66" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• DashboardPage (TAT Analytics &amp; KPIs)</text>
+          <text x="15" y="86" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• RequestsPage, FollowUpsPage, CallsPage</text>
+          <text x="15" y="106" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• AdministrationPage &amp; SystemHealthPage</text>
+          <text x="15" y="126" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#7C3AED">Shared UI Kit: components/ui.tsx</text>
+        </g>
+      </g>
+
+      <!-- Connecting Ingress Line -->
+      <line x1="910" y1="230" x2="910" y2="260" stroke="#2563EB" stroke-width="2" marker-end="url(#arrow-blue)"/>
+      <text x="925" y="248" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#2563EB">HTTPS REST &amp; WSS Audio Stream</text>
+
+      <!-- SUB-BLOCK B: BACKEND SUBSYSTEM (Middle) -->
+      <g transform="translate(0, 260)">
+        <rect width="1820" height="390" rx="8" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="8" height="390" rx="4" fill="#059669"/>
+        <text x="25" y="28" font-family="'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#059669">BACKEND ENGINE SUBSYSTEM (FASTAPI 0.115 / UVICORN 0.32 ASGI)</text>
+        <text x="25" y="48" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="500" fill="#64748B">13 Routers • 58 Endpoints • Dependency-Injected RBAC • Volatile In-Memory AI • Advisory-Locked Scheduler</text>
+
+        <!-- Column 1: Routers -->
+        <g transform="translate(25, 65)"><rect width="320" height="305" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <text x="15" y="24" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#1E3A8A">13 Modular API Routers</text>
+          <text x="15" y="48" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• auth.py (/api/auth) [6 endpoints]</text>
+          <text x="15" y="68" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• users.py (/api/users) [3 endpoints]</text>
+          <text x="15" y="88" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• organization.py (/branches, /zones) [6]</text>
+          <text x="15" y="108" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• customers.py (/api/customers) [3]</text>
+          <text x="15" y="128" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• calls.py (/calls, /call-outcomes) [6]</text>
+          <text x="15" y="148" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• transcription.py [2 REST + 1 WS]</text>
+          <text x="15" y="168" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• requests.py (/api/requests) [4]</text>
+          <text x="15" y="188" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• followups.py (/followups, /escalations) [6]</text>
+          <text x="15" y="208" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• dashboard.py (/api/dashboard/overview) [1]</text>
+          <text x="15" y="228" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• notifications.py (/notifications) [4]</text>
+          <text x="15" y="248" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• reports.py (/reports/{type}/export) [4]</text>
+          <text x="15" y="268" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• integrations.py (/shopaid/catalog) [4]</text>
+          <text x="15" y="288" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#059669">• system_health.py (/api/health) [2]</text>
+        </g>
+
+        <!-- Column 2: Security & RBAC Pipeline -->
+        <g transform="translate(365, 65)"><rect width="340" height="305" rx="6" fill="#EFF6FF" stroke="#2563EB" stroke-width="1"/>
+          <text x="15" y="24" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#1E3A8A">Security &amp; Scope Pipeline</text>
+          <text x="15" y="50" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#0F172A">1. HTTPBearer Token Extraction</text>
+          <text x="15" y="68" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Header: Authorization: Bearer &lt;jwt&gt;</text>
+          
+          <text x="15" y="94" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#0F172A">2. Cryptographic Signature Validation</text>
+          <text x="15" y="112" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">PyJWT.decode() using JWT_SECRET_KEY</text>
+
+          <text x="15" y="138" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#DC2626">3. Revocation Table Verification</text>
+          <text x="15" y="156" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Checked against revoked_tokens.jti</text>
+
+          <text x="15" y="182" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#059669">4. Injected AuthContext Dataclass</text>
+          <text x="15" y="200" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">Resolves User, Roles, 50+ Permissions</text>
+          <text x="15" y="218" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">Scope Level: self | branch | zone | org</text>
+
+          <text x="15" y="246" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#1E3A8A">5. Database Row-Level Scoping</text>
+          <text x="15" y="264" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">query.filter(branch_id.in_(allowed_ids))</text>
+          <text x="15" y="286" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#DC2626">Backend query-level tenant isolation</text>
+        </g>
+
+        <!-- Column 3: In-Memory AI Engine -->
+        <g transform="translate(725, 65)"><rect width="360" height="305" rx="6" fill="#FAF5FF" stroke="#7C3AED" stroke-width="1"/>
+          <text x="15" y="24" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#7C3AED">Volatile In-Memory AI Engine</text>
+          <text x="15" y="50" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#0F172A">Faster-Whisper (Base INT8)</text>
+          <text x="15" y="68" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• Model: base (~147 MB download size)</text>
+          <text x="15" y="86" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• CTranslate2 CPU execution (libgomp1)</text>
+          <text x="15" y="104" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• PyAnnote Voice Activity Detection (VAD)</text>
+          <text x="15" y="122" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• RAM Footprint: ~250–400 MB</text>
+          
+          <text x="15" y="152" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#DC2626">Audio Privacy Invariant</text>
+          <text x="15" y="170" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#DC2626">AUDIO_STORAGE_ENABLED=false</text>
+          <text x="15" y="188" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">Buffer explicitly cleared after chunk inference</text>
+          
+          <text x="15" y="218" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#059669">Deterministic Heuristic Extractor</text>
+          <text x="15" y="236" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• Python Regex Entity Parser (_heuristic_extract)</text>
+          <text x="15" y="254" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• Extracts Brand, Strength, Dosage, Qty</text>
+          <text x="15" y="272" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#059669">• &lt; 2ms response • 0 MB extra RAM</text>
+          <text x="15" y="290" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">• Automatically bypasses unconfigured Ollama</text>
+        </g>
+
+        <!-- Column 4: Escalation Scheduler -->
+        <g transform="translate(1105, 65)"><rect width="340" height="305" rx="6" fill="#FFFBEB" stroke="#D97706" stroke-width="1"/>
+          <text x="15" y="24" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#D97706">EscalationScheduler &amp; Engine</text>
+          <text x="15" y="50" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#0F172A">Asyncio Periodic Loop (60s Cadence)</text>
+          <text x="15" y="68" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">Runs inside FastAPI lifespan</text>
+          
+          <text x="15" y="94" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#7C3AED">PostgreSQL Session Advisory Lock</text>
+          <text x="15" y="112" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#7C3AED">SELECT pg_try_advisory_lock(84251293)</text>
+          <text x="15" y="130" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">Ensures exactly ONE instance evaluates SLAs</text>
+          <text x="15" y="148" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">All other replicas skip cycle in 0ms</text>
+          <text x="15" y="166" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Lock released in finally: block</text>
+
+          <text x="15" y="196" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#DC2626">SLA Evaluation Thresholds</text>
+          <text x="15" y="214" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• L1: Branch Manager (+60m overdue)</text>
+          <text x="15" y="232" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• L2: Zonal Manager (+240m overdue)</text>
+          <text x="15" y="250" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• L3: Executive Owner (+1440m overdue)</text>
+          <text x="15" y="272" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#059669">Deduplicated Notifications (dedup_key)</text>
+          <text x="15" y="290" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">Config warning if supervisor account missing</text>
+        </g>
+
+        <!-- Column 5: Database Driver & Config -->
+        <g transform="translate(1465, 65)"><rect width="330" height="305" rx="6" fill="#ECFEFF" stroke="#0891B2" stroke-width="1"/>
+          <text x="15" y="24" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#0891B2">Data Access &amp; Database Engine</text>
+          <text x="15" y="50" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#0F172A">SQLAlchemy 2.0 ORM Engine</text>
+          <text x="15" y="68" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• Driver: psycopg (v3) binary</text>
+          <text x="15" y="86" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• Pool: QueuePool (size=5, overflow=10)</text>
+          <text x="15" y="104" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• pool_pre_ping=True (drops stale conns)</text>
+          <text x="15" y="122" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• connect_timeout=5 seconds</text>
+
+          <text x="15" y="152" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#2563EB">Auto URL Scheme Normalizer</text>
+          <text x="15" y="170" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">Pydantic field_validator converts:</text>
+          <text x="15" y="188" font-family="monospace, 'Segoe UI', sans-serif" font-size="10" fill="#334155">postgres:// → postgresql+psycopg://</text>
+          <text x="15" y="206" font-family="monospace, 'Segoe UI', sans-serif" font-size="10" fill="#334155">postgresql:// → postgresql+psycopg://</text>
+          <text x="15" y="224" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#059669">Prevents cloud psycopg2 driver crash</text>
+
+          <text x="15" y="254" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#0F172A">Alembic Migrations</text>
+          <text x="15" y="272" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">Pre-deploy runner: deployment/migrate.sh</text>
+          <text x="15" y="290" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Revision: cc32ff675d54_initial_schema</text>
+        </g>
+      </g>
+
+      <!-- Connecting Database Line -->
+      <line x1="910" y1="650" x2="910" y2="680" stroke="#1E3A8A" stroke-width="2" marker-end="url(#arrow-navy)"/>
+
+      <!-- SUB-BLOCK C: PERSISTENCE SUBSYSTEM (Bottom) -->
+      <g transform="translate(0, 680)">
+        <rect width="1820" height="155" rx="8" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="8" height="155" rx="4" fill="#1E3A8A"/>
+        <text x="25" y="28" font-family="'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#1E3A8A">PERSISTENCE SUBSYSTEM (POSTGRESQL 16 MANAGED DATABASE)</text>
+        <text x="25" y="48" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="500" fill="#64748B">26 Relational Tables • Render Private VPC Network Link • Automated Daily Backups</text>
+
+        <g transform="translate(25, 60)"><rect width="340" height="75" rx="6" fill="#EFF6FF" stroke="#2563EB" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#2563EB">Identity &amp; RBAC (7 Tables)</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">users • roles • permissions • user_roles</text>
+          <text x="12" y="60" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">role_permissions • revoked_tokens • reset_tokens</text>
+        </g>
+
+        <g transform="translate(385, 60)"><rect width="340" height="75" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#0F172A">Organization (3 Tables)</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">zones • branches • employees</text>
+          <text x="12" y="60" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">Multi-branch tenant partitioning &amp; manager linkage</text>
+        </g>
+
+        <g transform="translate(745, 60)"><rect width="340" height="75" rx="6" fill="#ECFEFF" stroke="#0891B2" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#0891B2">Calls &amp; Transcripts (6 Tables)</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">customers • calls • call_outcomes</text>
+          <text x="12" y="60" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">call_transcripts • speakers • transcript_segments</text>
+        </g>
+
+        <g transform="translate(1105, 60)"><rect width="340" height="75" rx="6" fill="#FFFBEB" stroke="#D97706" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#D97706">Requests FSM (3 Tables)</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">medicine_requests • medicine_request_items</text>
+          <text x="12" y="60" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">request_status_history (Audit Trail FSM)</text>
+        </g>
+
+        <g transform="translate(1465, 60)"><rect width="330" height="75" rx="6" fill="#FAF5FF" stroke="#7C3AED" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#7C3AED">Workflow &amp; Config (7 Tables)</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">follow_ups • escalations • notifications</text>
+          <text x="12" y="60" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">audit_logs • app_settings • integration_configs • shopaid</text>
+        </g>
+      </g>
+    </g>
+    
+    <!-- Footer -->
+    <rect x="0" y="1040" width="1920" height="40" fill="#0F172A"/>
+    <text x="50" y="1065" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="500" fill="#94A3B8">ThulasiConnect Architecture Presentation  •  Plate 03: Technical Application Architecture &amp; Subsystem Contracts</text>
+    <text x="1560" y="1065" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="500" fill="#94A3B8">Strict Audio Privacy Invariant: AUDIO_STORAGE_ENABLED=false</text>
+    
+  </svg>

@@ -74,6 +74,7 @@ function componentIcon(key: string) {
     case 'ollama':
     case 'ai_model':
       return <Cpu className="h-4 w-4 text-[#3F72AF]" />;
+    case 'speech_to_text':
     case 'faster_whisper':
       return <Mic className="h-4 w-4 text-[#3F72AF]" />;
     case 'websocket':
@@ -126,7 +127,7 @@ export function SystemHealthPage() {
     <div className="space-y-6">
       <PageHeader
         title="System Health & Integration Diagnostics"
-        subtitle="Live connectivity checks across API, PostgreSQL, local Ollama AI, Faster-Whisper STT, WebSockets, scheduler, and external adapters."
+        subtitle="Live connectivity checks across API, PostgreSQL, local Ollama AI, Speech-to-Text providers, WebSockets, scheduler, and external adapters."
         actions={
           <>
             <Button variant="outline" size="sm" onClick={handleProbeAi} disabled={isFetching}>

@@ -181,6 +181,11 @@ def create_followup(
     emp = db.get(Employee, assigned_emp_id)
     if not emp:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assigned employee not found.")
+    if emp.branch_id is not None and (emp.branch_id != branch_id or not ctx.can_access_branch(emp.branch_id)):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cannot assign a follow-up to an employee in another branch.",
+        )
 
     due_at = payload.due_at if payload.due_at.tzinfo else payload.due_at.replace(tzinfo=UTC)
     initial_status = "overdue" if due_at < datetime.now(UTC) else "pending"

@@ -22,82 +22,116 @@ from app.schemas.organization import (
 router = APIRouter(prefix="/api", tags=["Organization"])
 
 
+def _zones_out_batch(db: Session, zones: list[Zone]) -> list[ZoneOut]:
+    if not zones:
+        return []
+    zone_ids = [z.id for z in zones]
+    b_rows = db.execute(
+        select(Branch.zone_id, func.count(Branch.id))
+        .where(Branch.zone_id.in_(zone_ids))
+        .group_by(Branch.zone_id)
+    ).all()
+    b_counts = {z_id: int(cnt) for z_id, cnt in b_rows}
+    return [
+        ZoneOut(
+            id=z.id,
+            code=z.code,
+            name=z.name,
+            region_description=z.region_description,
+            zonal_manager_user_id=z.zonal_manager_user_id,
+            zonal_manager_name=z.zonal_manager.full_name if z.zonal_manager else None,
+            branch_count=b_counts.get(z.id, 0),
+            is_active=z.is_active,
+            created_at=z.created_at,
+        )
+        for z in zones
+    ]
+
+
 def _zone_out(db: Session, z: Zone) -> ZoneOut:
-    b_count = db.scalar(select(func.count(Branch.id)).where(Branch.zone_id == z.id)) or 0
-    return ZoneOut(
-        id=z.id,
-        code=z.code,
-        name=z.name,
-        region_description=z.region_description,
-        zonal_manager_user_id=z.zonal_manager_user_id,
-        zonal_manager_name=z.zonal_manager.full_name if z.zonal_manager else None,
-        branch_count=b_count,
-        is_active=z.is_active,
-        created_at=z.created_at,
-    )
+    return _zones_out_batch(db, [z])[0]
+
+
+def _branches_out_batch(db: Session, branches: list[Branch]) -> list[BranchOut]:
+    if not branches:
+        return []
+    from app.models.identity import Role
+
+    branch_ids = [b.id for b in branches]
+    e_rows = db.execute(
+        select(Employee.branch_id, func.count(Employee.id))
+        .where(Employee.branch_id.in_(branch_ids), Employee.is_active.is_(True))
+        .group_by(Employee.branch_id)
+    ).all()
+    e_counts = {b_id: int(cnt) for b_id, cnt in e_rows}
+
+    ph_rows = db.execute(
+        select(Employee.branch_id, func.count(Employee.id))
+        .join(User, User.id == Employee.user_id)
+        .join(UserRole, UserRole.user_id == User.id)
+        .join(Role, Role.id == UserRole.role_id)
+        .where(
+            Employee.branch_id.in_(branch_ids),
+            Employee.is_active.is_(True),
+            User.is_active.is_(True),
+            Role.code == "pharmacist",
+        )
+        .group_by(Employee.branch_id)
+    ).all()
+    ph_counts = {b_id: int(cnt) for b_id, cnt in ph_rows}
+
+    manager_ids = list({b.branch_manager_user_id for b in branches if b.is_active and b.branch_manager_user_id is not None})
+    shared_counts: dict[int, int] = {}
+    if manager_ids:
+        shared_rows = db.execute(
+            select(Branch.branch_manager_user_id, func.count(Branch.id))
+            .where(Branch.branch_manager_user_id.in_(manager_ids), Branch.is_active.is_(True))
+            .group_by(Branch.branch_manager_user_id)
+        ).all()
+        shared_counts = {mgr_id: int(cnt) for mgr_id, cnt in shared_rows if mgr_id is not None}
+
+    result: list[BranchOut] = []
+    for b in branches:
+        e_count = e_counts.get(b.id, 0)
+        ph_count = ph_counts.get(b.id, 0)
+        warnings: list[str] = []
+        if b.is_active and ph_count == 0:
+            warnings.append("No active pharmacists assigned to this branch.")
+        if b.is_active and b.branch_manager_user_id is None:
+            warnings.append("No branch manager assigned to this branch.")
+        elif b.is_active and b.branch_manager_user_id is not None:
+            shared_count = shared_counts.get(b.branch_manager_user_id, 0)
+            if shared_count > 1:
+                warnings.append(
+                    f"Branch manager is shared across {shared_count} active branches (confirm if intentional)."
+                )
+
+        result.append(
+            BranchOut(
+                id=b.id,
+                zone_id=b.zone_id,
+                zone_name=b.zone.name if b.zone else None,
+                code=b.code,
+                name=b.name,
+                city=b.city,
+                address=b.address,
+                phone_number=b.phone_number,
+                branch_manager_user_id=b.branch_manager_user_id,
+                branch_manager_name=b.branch_manager.full_name if b.branch_manager else None,
+                escalation_overdue_minutes=b.escalation_overdue_minutes,
+                operating_hours=b.operating_hours,
+                employee_count=e_count,
+                pharmacist_count=ph_count,
+                warnings=warnings,
+                is_active=b.is_active,
+                created_at=b.created_at,
+            )
+        )
+    return result
 
 
 def _branch_out(db: Session, b: Branch) -> BranchOut:
-    from app.models.identity import Role
-
-    e_count = (
-        db.scalar(select(func.count(Employee.id)).where(Employee.branch_id == b.id, Employee.is_active.is_(True)))
-        or 0
-    )
-    ph_count = (
-        db.scalar(
-            select(func.count(Employee.id))
-            .join(User, User.id == Employee.user_id)
-            .join(UserRole, UserRole.user_id == User.id)
-            .join(Role, Role.id == UserRole.role_id)
-            .where(
-                Employee.branch_id == b.id,
-                Employee.is_active.is_(True),
-                User.is_active.is_(True),
-                Role.code == "pharmacist",
-            )
-        )
-        or 0
-    )
-    warnings: list[str] = []
-    if b.is_active and ph_count == 0:
-        warnings.append("No active pharmacists assigned to this branch.")
-    if b.is_active and b.branch_manager_user_id is None:
-        warnings.append("No branch manager assigned to this branch.")
-    elif b.is_active and b.branch_manager_user_id is not None:
-        shared_count = (
-            db.scalar(
-                select(func.count(Branch.id)).where(
-                    Branch.branch_manager_user_id == b.branch_manager_user_id,
-                    Branch.is_active.is_(True),
-                )
-            )
-            or 0
-        )
-        if shared_count > 1:
-            warnings.append(
-                f"Branch manager is shared across {shared_count} active branches (confirm if intentional)."
-            )
-
-    return BranchOut(
-        id=b.id,
-        zone_id=b.zone_id,
-        zone_name=b.zone.name if b.zone else None,
-        code=b.code,
-        name=b.name,
-        city=b.city,
-        address=b.address,
-        phone_number=b.phone_number,
-        branch_manager_user_id=b.branch_manager_user_id,
-        branch_manager_name=b.branch_manager.full_name if b.branch_manager else None,
-        escalation_overdue_minutes=b.escalation_overdue_minutes,
-        operating_hours=b.operating_hours,
-        employee_count=e_count,
-        pharmacist_count=ph_count,
-        warnings=warnings,
-        is_active=b.is_active,
-        created_at=b.created_at,
-    )
+    return _branches_out_batch(db, [b])[0]
 
 
 @router.get("/zones", response_model=list[ZoneOut])
@@ -111,7 +145,7 @@ def list_zones(
             return []
         stmt = stmt.where(Zone.id.in_(ctx.allowed_zone_ids))
     zones = db.scalars(stmt).unique().all()
-    return [_zone_out(db, z) for z in zones]
+    return _zones_out_batch(db, list(zones))
 
 
 @router.post("/zones", response_model=ZoneOut, status_code=status.HTTP_201_CREATED)
@@ -215,7 +249,7 @@ def list_branches(
         stmt = stmt.where(Branch.zone_id == zone_id)
 
     branches = db.scalars(stmt).unique().all()
-    return [_branch_out(db, b) for b in branches]
+    return _branches_out_batch(db, list(branches))
 
 
 @router.post("/branches", response_model=BranchOut, status_code=status.HTTP_201_CREATED)

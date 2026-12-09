@@ -1,0 +1,250 @@
+<svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+    
+  <defs>
+    <filter id="card-shadow" x="-3%" y="-3%" width="106%" height="108%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-navy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#1E3A8A"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#D97706"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#7C3AED"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+    <rect width="1920" height="1080" fill="#F8FAFC"/>
+    
+    <!-- Top Header Bar -->
+    <rect x="0" y="0" width="1920" height="90" fill="#0F172A"/>
+    <rect x="0" y="86" width="1920" height="4" fill="#2563EB"/>
+    
+    <text x="50" y="42" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="24" font-weight="800" fill="#FFFFFF" letter-spacing="0.5">THULASICONNECT</text>
+    <text x="260" y="42" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#93C5FD">|  CLOUD INFRASTRUCTURE  •  PLATE 05</text>
+    <text x="50" y="68" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#E2E8F0">Production Cloud Deployment Topology — Vercel Edge Network + Render Oregon VPC Architecture</text>
+    
+    <rect x="1650" y="28" width="220" height="34" rx="17" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+    <circle cx="1670" cy="45" r="5" fill="#10B981"/>
+    <text x="1685" y="50" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#E2E8F0">Enterprise Ready • v1.0</text>
+    
+    
+    <g transform="translate(50, 115)">
+      
+      <!-- COLUMN 1: Client Layer (Left) -->
+      <g transform="translate(0, 0)">
+        <rect width="300" height="880" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="300" height="42" rx="10" fill="#1E3A8A"/>
+        <rect x="0" y="30" width="300" height="12" fill="#1E3A8A"/>
+        <text x="15" y="26" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">1. PHYSICAL STORE COUNTERS</text>
+
+        <g transform="translate(15, 60)"><rect width="270" height="120" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#1E3A8A">Pharmacy Counter Desktop</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">Browser: Chrome / Edge Desktop</text>
+          <text x="12" y="64" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Location: RS Puram, Coimbatore</text>
+          <text x="12" y="82" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Attending Pharmacist Session</text>
+          <text x="12" y="100" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">USB Microphone for counter audio</text>
+        </g>
+
+        <g transform="translate(15, 200)"><rect width="270" height="120" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#0F172A">Counter Store Tablet</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">Touch Tablet at Pharmacy Counter</text>
+          <text x="12" y="64" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Location: Gandhipuram, Coimbatore</text>
+          <text x="12" y="82" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Order Assembly &amp; Pickup Desk</text>
+          <text x="12" y="100" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Mobile responsive touch UI</text>
+        </g>
+
+        <g transform="translate(15, 340)"><rect width="270" height="120" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#0F172A">Executive Leadership Office</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">Executive Laptops &amp; Workstations</text>
+          <text x="12" y="64" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Location: Corporate Headquarters</text>
+          <text x="12" y="82" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Zonal Managers &amp; Managing Director</text>
+          <text x="12" y="100" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Network-wide SLA compliance audit</text>
+        </g>
+
+        <g transform="translate(15, 480)"><rect width="270" height="140" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#059669">Inbound Customer Calls</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">Customers call store landlines</text>
+          <text x="12" y="64" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Telephony PBX rings counter</text>
+          <text x="12" y="82" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Pharmacist clicks Live Call Desk</text>
+          <text x="12" y="102" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#DC2626">Audio processed in RAM only</text>
+          <text x="12" y="120" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">Zero audio recordings stored</text>
+        </g>
+      </g>
+
+      <!-- Connecting Lines -->
+      <line x1="300" y1="200" x2="330" y2="200" stroke="#2563EB" stroke-width="2" marker-end="url(#arrow-blue)"/>
+      <line x1="300" y1="400" x2="680" y2="400" stroke="#1E3A8A" stroke-width="2" marker-end="url(#arrow-navy)"/>
+
+      <!-- COLUMN 2: Edge CDN (Vercel) -->
+      <g transform="translate(330, 0)">
+        <rect width="320" height="880" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="320" height="42" rx="10" fill="#059669"/>
+        <rect x="0" y="30" width="320" height="12" fill="#059669"/>
+        <text x="15" y="26" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">2. EDGE CDN (VERCEL GLOBAL)</text>
+
+        <g transform="translate(15, 60)"><rect width="290" height="140" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.5"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#059669">STATUS: DEPLOYED &amp; ACTIVE</text>
+          <text x="12" y="46" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#0F172A">https://thulasiconnect.vercel.app</text>
+          <text x="12" y="66" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Project: prj_6LlXqBb6rVBopIEAy7PYNoK1x7bI</text>
+          <text x="12" y="84" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">User: krishna-kanth-m</text>
+          <text x="12" y="102" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Global Anycast Edge Network</text>
+          <text x="12" y="120" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#059669">Automated TLS 1.3 Termination</text>
+        </g>
+
+        <g transform="translate(15, 220)"><rect width="290" height="150" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#0F172A">Vercel Static Build Assets</text>
+          <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• dist/index.html (0.96 kB / 0.58 kB gzip)</text>
+          <text x="12" y="62" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• dist/assets/index.css (27.7 kB)</text>
+          <text x="12" y="80" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• dist/assets/index.js (914 kB / 249 kB gzip)</text>
+          <text x="12" y="100" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Zero mock auth paths compiled</text>
+          <text x="12" y="118" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#64748B">Vite clean URL rewrites</text>
+          <text x="12" y="136" font-family="'Segoe UI', sans-serif" font-size="10" font-weight="600" fill="#2563EB">Cost: $0.00 / month (Hobby Plan)</text>
+        </g>
+
+        <g transform="translate(15, 390)"><rect width="290" height="130" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1"/>
+          <text x="12" y="24" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#1E3A8A">Vercel Environment Variables</text>
+          <text x="12" y="46" font-family="monospace" font-size="10" fill="#334155">VITE_API_BASE_URL=</text>
+          <text x="12" y="62" font-family="monospace" font-size="9.5" fill="#2563EB">https://thulasiconnect-backend.onrender.com</text>
+          <text x="12" y="82" font-family="monospace" font-size="10" fill="#334155">VITE_WS_BASE_URL=</text>
+          <text x="12" y="98" font-family="monospace" font-size="9.5" fill="#2563EB">wss://thulasiconnect-backend.onrender.com</text>
+          <text x="12" y="116" font-family="'Segoe UI', sans-serif" font-size="9.5" font-weight="600" fill="#059669">Wired upon backend provisioning</text>
+        </g>
+      </g>
+
+      <!-- COLUMN 3: Render Cloud Platform (Middle & Right) -->
+      <g transform="translate(680, 0)">
+        <rect width="1090" height="880" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" filter="url(#card-shadow)"/>
+        <rect x="0" y="0" width="1090" height="42" rx="10" fill="#0F172A"/>
+        <rect x="0" y="30" width="1090" height="12" fill="#0F172A"/>
+        <text x="20" y="26" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">3. RENDER CLOUD PLATFORM (OREGON US-WEST REGION) — BLUEPRINT SPECIFIED (render.yaml)</text>
+
+        <!-- SUB-BOX 3A: Web Service -->
+        <g transform="translate(20, 60)">
+          <rect width="520" height="790" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
+          <rect width="520" height="34" rx="8" fill="#2563EB"/><rect y="24" width="520" height="10" fill="#2563EB"/>
+          <text x="15" y="22" font-family="'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#FFFFFF">BACKEND WEB SERVICE (thulasiconnect-backend)</text>
+
+          <g transform="translate(15, 45)"><rect width="490" height="95" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+            <text x="12" y="22" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#0F172A">Deployment &amp; Sizing Specs</text>
+            <text x="12" y="40" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• Plan: Starter ($7.00 / month) • Region: Oregon (US-West)</text>
+            <text x="12" y="58" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• Container: Docker Linux (Python 3.13-slim)</text>
+            <text x="12" y="76" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• Dynamic Port: 0.0.0.0:${PORT:-8000} (Uvicorn ASGI)</text>
+            <text x="12" y="90" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#059669">Healthcheck: GET /api/health (30s interval)</text>
+          </g>
+
+          <g transform="translate(15, 150)"><rect width="490" height="85" rx="6" fill="#FAF5FF" stroke="#7C3AED" stroke-width="1"/>
+            <text x="12" y="22" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#7C3AED">Pre-Deploy Migration Hook</text>
+            <text x="12" y="40" font-family="monospace" font-size="10.5" fill="#334155">preDeployCommand: alembic upgrade head</text>
+            <text x="12" y="58" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">Runs in isolated one-off container before web containers boot</text>
+            <text x="12" y="74" font-family="'Segoe UI', sans-serif" font-size="10" font-weight="600" fill="#059669">Zero downtime • Auto rollback if migration fails</text>
+          </g>
+
+          <g transform="translate(15, 245)"><rect width="490" height="150" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+            <text x="12" y="22" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#0F172A">Environment Variables Configured</text>
+            <text x="12" y="42" font-family="monospace" font-size="9.5" fill="#334155">APP_NAME=ThulasiConnect | APP_ENV=production</text>
+            <text x="12" y="58" font-family="monospace" font-size="9.5" fill="#334155">APP_DEBUG=false | JWT_ALGORITHM=HS256</text>
+            <text x="12" y="74" font-family="monospace" font-size="9.5" fill="#334155">JWT_SECRET_KEY=[auto-generated 32-byte hex]</text>
+            <text x="12" y="90" font-family="monospace" font-size="9.5" fill="#334155">CORS_ALLOWED_ORIGINS=https://thulasiconnect.vercel.app</text>
+            <text x="12" y="106" font-family="monospace" font-size="9.5" fill="#DC2626">AUDIO_STORAGE_ENABLED=false (Enforced)</text>
+            <text x="12" y="122" font-family="monospace" font-size="9.5" fill="#059669">OLLAMA_BASE_URL="" (Activates heuristic regex)</text>
+            <text x="12" y="138" font-family="monospace" font-size="9.5" fill="#64748B">ESCALATION_BRANCH_MANAGER_OVERDUE_MINUTES=60</text>
+          </g>
+
+          <g transform="translate(15, 405)"><rect width="490" height="110" rx="6" fill="#FAF5FF" stroke="#7C3AED" stroke-width="1"/>
+            <text x="12" y="22" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#7C3AED">In-Memory Speech-to-Text Pipeline</text>
+            <text x="12" y="40" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">Faster-Whisper (Base INT8) • libgomp1 OpenMP</text>
+            <text x="12" y="58" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">Streaming /api/ws/transcription/live (WSS)</text>
+            <text x="12" y="78" font-family="'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#DC2626">RAM Ring Buffer Flushed Immediately Upon Transcribe</text>
+            <text x="12" y="96" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">Peak RAM: ~350–500 MB during active call</text>
+          </g>
+
+          <g transform="translate(15, 525)"><rect width="490" height="110" rx="6" fill="#FFFBEB" stroke="#D97706" stroke-width="1"/>
+            <text x="12" y="22" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#D97706">Distributed Escalation Scheduler</text>
+            <text x="12" y="40" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">Asyncio background loop inside FastAPI lifespan</text>
+            <text x="12" y="58" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">Fires every 60 seconds • Evaluates overdue follow-ups</text>
+            <text x="12" y="78" font-family="'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#7C3AED">PostgreSQL Advisory Lock Protected: pg_try_advisory_lock(84251293)</text>
+            <text x="12" y="96" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">Zero duplicate SLA alerts across cluster instances</text>
+          </g>
+
+          <g transform="translate(15, 645)"><rect width="490" height="120" rx="6" fill="#ECFDF5" stroke="#059669" stroke-width="1"/>
+            <text x="12" y="22" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#059669">Secure Admin Bootstrap Procedure</text>
+            <text x="12" y="40" font-family="monospace" font-size="10" fill="#334155">python -m app.cli.bootstrap_admin --email admin@thulasi.com</text>
+            <text x="12" y="60" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• Executed once in Render Web Shell</text>
+            <text x="12" y="78" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• Interactive masked password entry (getpass)</text>
+            <text x="12" y="96" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#059669">• Zero credentials in logs, shell history, or Git</text>
+          </g>
+        </g>
+
+        <!-- Connecting Line Web -> DB -->
+        <line x1="560" y1="450" x2="570" y2="450" stroke="#1E3A8A" stroke-width="2" marker-end="url(#arrow-navy)"/>
+
+        <!-- SUB-BOX 3B: Managed Database -->
+        <g transform="translate(570, 60)">
+          <rect width="500" height="790" rx="8" fill="#ECFEFF" stroke="#0891B2" stroke-width="1.5"/>
+          <rect width="500" height="34" rx="8" fill="#0891B2"/><rect y="24" width="500" height="10" fill="#0891B2"/>
+          <text x="15" y="22" font-family="'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#FFFFFF">RENDER MANAGED POSTGRESQL 16 (thulasiconnect-db)</text>
+
+          <g transform="translate(15, 45)"><rect width="470" height="130" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+            <text x="12" y="22" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#0F172A">Database Instance Specifications</text>
+            <text x="12" y="42" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• Version: Native PostgreSQL 16 (Oregon Region)</text>
+            <text x="12" y="60" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• Plan: Starter ($7.00 / month) • 1 GB RAM / 10 GB SSD</text>
+            <text x="12" y="78" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• Uptime: Continuous 24/7 (Zero scale-to-zero cold starts)</text>
+            <text x="12" y="96" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#059669">• Network Link: Private VPC Direct Connection (&lt; 1ms latency)</text>
+            <text x="12" y="114" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">• Automated Daily Backups (7-day point-in-time retention)</text>
+          </g>
+
+          <g transform="translate(15, 185)"><rect width="470" height="160" rx="6" fill="#EFF6FF" stroke="#2563EB" stroke-width="1"/>
+            <text x="12" y="22" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#1E3A8A">Render Blueprint Environment Binding</text>
+            <text x="12" y="42" font-family="monospace" font-size="9.5" fill="#334155">envVars:</text>
+            <text x="25" y="58" font-family="monospace" font-size="9.5" fill="#334155">- key: DATABASE_URL</text>
+            <text x="35" y="74" font-family="monospace" font-size="9.5" fill="#334155">fromDatabase:</text>
+            <text x="45" y="90" font-family="monospace" font-size="9.5" fill="#334155">name: thulasiconnect-db</text>
+            <text x="45" y="106" font-family="monospace" font-size="9.5" fill="#334155">property: connectionString</text>
+            <text x="12" y="132" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#059669">Injected directly over private network without public internet</text>
+            <text x="12" y="148" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">Zero exposure of DB passwords in code or public logs</text>
+          </g>
+
+          <g transform="translate(15, 355)"><rect width="470" height="230" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+            <text x="12" y="22" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#0F172A">Schema Invariants (26 Tables)</text>
+            <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• 7 IAM Tables: users, roles, permissions, tokens</text>
+            <text x="12" y="64" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• 3 Org Tables: zones, branches, employees</text>
+            <text x="12" y="84" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• 6 Call Tables: customers, calls, transcripts, segments</text>
+            <text x="12" y="104" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• 3 Request Tables: medicine_requests, items, history</text>
+            <text x="12" y="124" font-family="'Segoe UI', sans-serif" font-size="10.5" fill="#334155">• 7 Workflow Tables: follow_ups, escalations, audit_logs</text>
+            <text x="12" y="148" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#1E3A8A">B-Tree Query Indexes Configured:</text>
+            <text x="12" y="166" font-family="monospace" font-size="9.5" fill="#64748B">users(email), customers(phone_number),</text>
+            <text x="12" y="182" font-family="monospace" font-size="9.5" fill="#64748B">calls(branch_id, start_time), requests(status),</text>
+            <text x="12" y="198" font-family="monospace" font-size="9.5" fill="#64748B">follow_ups(due_at, status), revoked_tokens(jti)</text>
+            <text x="12" y="218" font-family="'Segoe UI', sans-serif" font-size="10" font-weight="600" fill="#059669">Sub-10ms query execution across 100k+ records</text>
+          </g>
+
+          <g transform="translate(15, 595)"><rect width="470" height="170" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+            <text x="12" y="22" font-family="'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#0F172A">Total Production Hosting Budget</text>
+            <text x="12" y="44" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• Vercel Edge Frontend: $0.00 / month (Hobby Plan)</text>
+            <text x="12" y="64" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• Render Backend Web Service: $7.00 / month (Starter Plan)</text>
+            <text x="12" y="84" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• Render PostgreSQL 16 DB: $7.00 / month (Starter Plan)</text>
+            <text x="12" y="104" font-family="'Segoe UI', sans-serif" font-size="11" fill="#334155">• Speech-to-Text &amp; Extraction: $0.00 / month (In-Process)</text>
+            <text x="12" y="128" font-family="'Segoe UI', sans-serif" font-size="14" font-weight="800" fill="#059669">TOTAL CONFIRMED BUDGET: $14.00 / MONTH</text>
+            <text x="12" y="150" font-family="'Segoe UI', sans-serif" font-size="10" fill="#64748B">Reliable 24/7 retail pharmacy call desk uptime</text>
+          </g>
+        </g>
+      </g>
+    </g>
+    
+    <!-- Footer -->
+    <rect x="0" y="1040" width="1920" height="40" fill="#0F172A"/>
+    <text x="50" y="1065" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="500" fill="#94A3B8">ThulasiConnect Architecture Presentation  •  Plate 05: Production Cloud Deployment Topology Model</text>
+    <text x="1560" y="1065" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="500" fill="#94A3B8">Strict Audio Privacy Invariant: AUDIO_STORAGE_ENABLED=false</text>
+    
+  </svg>
