@@ -23,6 +23,7 @@ export interface LiveWsAuthPayload {
   language: string;
   sample_rate: number;
   speaker_label: string;
+  auto_translate?: boolean;
 }
 
 /**
@@ -114,6 +115,7 @@ export function createLiveWsAuthPayload(
   language: string,
   sampleRate: number,
   speakerLabel: string,
+  autoTranslate = false,
 ): LiveWsAuthPayload {
   return {
     type: 'auth',
@@ -121,6 +123,7 @@ export function createLiveWsAuthPayload(
     language,
     sample_rate: sampleRate,
     speaker_label: speakerLabel,
+    auto_translate: autoTranslate,
   };
 }
 

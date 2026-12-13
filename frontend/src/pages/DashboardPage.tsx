@@ -34,17 +34,23 @@ export function DashboardPage() {
     enabled: Boolean(user),
   });
 
-  const { data: myFollowups = [] } = useQuery({
+  const { data: myFollowupsRaw = [] } = useQuery({
     queryKey: ['dashboard', 'my-followups'],
-    queryFn: () => apiRequest<FollowUpOut[]>('/api/followups?status=pending&limit=5'),
+    queryFn: () => apiRequest<FollowUpOut[]>('/api/followups?limit=10'),
     enabled: !isOwner && !isBranchManager && hasPermission('followups:read_own', 'followups:read_branch'),
   });
+  const myFollowups = myFollowupsRaw
+    .filter((f) => f.status !== 'completed' && f.status !== 'cancelled')
+    .slice(0, 5);
 
-  const { data: myRequests = [] } = useQuery({
+  const { data: myRequestsRaw = [] } = useQuery({
     queryKey: ['dashboard', 'my-requests'],
-    queryFn: () => apiRequest<MedicineRequestOut[]>('/api/requests?status=pending&limit=5'),
+    queryFn: () => apiRequest<MedicineRequestOut[]>('/api/requests?limit=10'),
     enabled: !isOwner && !isBranchManager && hasPermission('requests:read_own', 'requests:read_branch'),
   });
+  const myRequests = myRequestsRaw
+    .filter((r) => r.status !== 'completed' && r.status !== 'cancelled' && r.status !== 'resolved')
+    .slice(0, 5);
 
   const { data: openEscalations = [] } = useQuery({
     queryKey: ['dashboard', 'open-escalations'],

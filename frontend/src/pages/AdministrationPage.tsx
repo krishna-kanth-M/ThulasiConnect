@@ -354,7 +354,7 @@ export function AdministrationPage() {
         subtitle="Separately controlled administration for user accounts, authoritative RBAC permissions, external adapters, escalation policies, and filterable audit trails."
       />
 
-      <div className="flex flex-wrap gap-2 border-b border-[#DBE2EF] pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-[#E2E8F0] pb-3">
         {tabs.map((t) => (
           <Button
             key={t.id}
@@ -385,7 +385,7 @@ export function AdministrationPage() {
             <Card className="overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-[#F9F7F7] text-xs uppercase text-[#112D4E]/65">
+                  <thead className="bg-[#F4F7FB] text-xs uppercase text-[#172B4D]/65">
                     <tr>
                       <th className="px-4 py-3">User</th>
                       <th className="px-4 py-3">Roles</th>
@@ -394,12 +394,12 @@ export function AdministrationPage() {
                       <th className="px-4 py-3 text-right">Controls</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#DBE2EF]">
+                  <tbody className="divide-y divide-[#E2E8F0]">
                     {(users || []).map((u) => (
-                      <tr key={u.id} className="hover:bg-[#F9F7F7]/70">
+                      <tr key={u.id} className="hover:bg-[#F4F7FB]/70">
                         <td className="px-4 py-3">
-                          <div className="font-semibold text-[#112D4E]">{u.full_name}</div>
-                          <div className="text-xs text-[#112D4E]/60">{u.email}</div>
+                          <div className="font-semibold text-[#172B4D]">{u.full_name}</div>
+                          <div className="text-xs text-[#172B4D]/60">{u.email}</div>
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap gap-1">
@@ -412,7 +412,7 @@ export function AdministrationPage() {
                         </td>
                         <td className="px-4 py-3 text-xs">
                           <div>{u.branch_name || '—'}</div>
-                          <div className="text-[#112D4E]/55">{u.zone_name || ''}</div>
+                          <div className="text-[#172B4D]/55">{u.zone_name || ''}</div>
                         </td>
                         <td className="px-4 py-3">
                           <Badge tone={u.is_active ? 'green' : 'red'}>{u.is_active ? 'Active' : 'Inactive'}</Badge>
@@ -443,10 +443,10 @@ export function AdministrationPage() {
             <Card key={r.id} className="p-5 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-[#112D4E]">{r.name}</h3>
+                  <h3 className="text-sm font-bold text-[#172B4D]">{r.name}</h3>
                   <Badge tone="navy">Level {r.hierarchy_level}</Badge>
                 </div>
-                <p className="mt-1 text-xs text-[#112D4E]/65">{r.description}</p>
+                <p className="mt-1 text-xs text-[#172B4D]/65">{r.description}</p>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {r.permissions.map((p) => (
                     <Badge key={p} tone="neutral">
@@ -455,7 +455,7 @@ export function AdministrationPage() {
                   ))}
                 </div>
               </div>
-              <div className="mt-4 pt-3 border-t border-[#DBE2EF] flex justify-end">
+              <div className="mt-4 pt-3 border-t border-[#E2E8F0] flex justify-end">
                 <Button
                   size="sm"
                   variant="outline"
@@ -481,7 +481,7 @@ export function AdministrationPage() {
               <Card key={cfg.id} className="p-5 flex flex-col justify-between space-y-3">
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-bold text-[#112D4E]">{cfg.display_name}</h3>
+                    <h3 className="text-sm font-bold text-[#172B4D]">{cfg.display_name}</h3>
                     <Badge
                       tone={
                         cfg.status === 'connected'
@@ -494,8 +494,8 @@ export function AdministrationPage() {
                       {cfg.status.replace(/_/g, ' ')}
                     </Badge>
                   </div>
-                  <p className="text-xs leading-relaxed text-[#112D4E]/80">{cfg.status_message}</p>
-                  <div className="rounded-lg bg-[#F9F7F7] p-3 text-xs space-y-1">
+                  <p className="text-xs leading-relaxed text-[#172B4D]/80">{cfg.status_message}</p>
+                  <div className="rounded-lg bg-[#F4F7FB] p-3 text-xs space-y-1">
                     <div>Mode: <strong>{cfg.mode}</strong></div>
                     <div>Endpoint: <code className="break-all">{cfg.endpoint_url || 'Not configured'}</code></div>
                     <div>
@@ -503,7 +503,7 @@ export function AdministrationPage() {
                     </div>
                   </div>
                 </div>
-                <div className="pt-2 border-t border-[#DBE2EF] flex justify-end">
+                <div className="pt-2 border-t border-[#E2E8F0] flex justify-end">
                   <Button
                     size="sm"
                     variant="outline"
@@ -525,15 +525,15 @@ export function AdministrationPage() {
           <Card className="p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="flex items-center gap-2 text-sm font-bold text-[#112D4E]">
-                  <FileSpreadsheet className="h-4 w-4 text-[#3F72AF]" />
+                <h3 className="flex items-center gap-2 text-sm font-bold text-[#172B4D]">
+                  <FileSpreadsheet className="h-4 w-4 text-[#1D4ED8]" />
                   ShopAid Read-Only CSV Reference Catalog Fallback
                 </h3>
-                <p className="text-xs text-[#112D4E]/65">
+                <p className="text-xs text-[#172B4D]/65">
                   Upload UTF-8 CSV (<code>sku,medicine_name,strength,dosage_form,manufacturer,mrp_price,stock_status</code>). Never writes to ShopAid.
                 </p>
               </div>
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#3F72AF] px-4 py-2 text-xs font-medium text-white hover:bg-[#325d91]">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#3B82F6] px-4 py-2 text-xs font-medium text-white hover:bg-blue-800">
                 <Upload className="h-3.5 w-3.5" />
                 {csvUploading ? 'Importing...' : 'Import Reference CSV'}
                 <input type="file" accept=".csv,text/csv" className="hidden" onChange={handleUploadShopAidCsv} />
@@ -541,8 +541,8 @@ export function AdministrationPage() {
             </div>
 
             {lastCsvSummary && (
-              <div className="rounded-lg border border-[#DBE2EF] bg-[#F9F7F7] p-3 text-xs space-y-1">
-                <div className="font-semibold text-[#112D4E]">
+              <div className="rounded-lg border border-[#E2E8F0] bg-[#F4F7FB] p-3 text-xs space-y-1">
+                <div className="font-semibold text-[#172B4D]">
                   Last Import Summary: {lastCsvSummary.imported} added • {lastCsvSummary.updated} updated •{' '}
                   {lastCsvSummary.duplicate_skus_in_file || 0} duplicate SKU(s) • {lastCsvSummary.failed_count || 0} failed row(s)
                 </div>
@@ -555,11 +555,11 @@ export function AdministrationPage() {
             )}
 
             {shopaidHistory.length > 0 && (
-              <div className="rounded-lg border border-[#DBE2EF] bg-white p-3 text-xs">
-                <div className="mb-1.5 font-semibold text-[#112D4E]">Recent CSV Import History</div>
+              <div className="rounded-lg border border-[#E2E8F0] bg-white p-3 text-xs">
+                <div className="mb-1.5 font-semibold text-[#172B4D]">Recent CSV Import History</div>
                 <div className="space-y-1">
                   {shopaidHistory.slice(0, 5).map((h, i) => (
-                    <div key={i} className="flex flex-wrap justify-between text-[11px] text-[#112D4E]/75">
+                    <div key={i} className="flex flex-wrap justify-between text-[11px] text-[#172B4D]/75">
                       <span>
                         <strong>{h.filename}</strong> — +{h.imported} / ~{h.updated} / {h.failed_count} failed
                       </span>
@@ -586,7 +586,7 @@ export function AdministrationPage() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#F9F7F7] uppercase text-[#112D4E]/65">
+                  <thead className="bg-[#F4F7FB] uppercase text-[#172B4D]/65">
                     <tr>
                       <th className="px-3 py-2">SKU</th>
                       <th className="px-3 py-2">Medicine</th>
@@ -595,7 +595,7 @@ export function AdministrationPage() {
                       <th className="px-3 py-2">Snapshot Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#DBE2EF]">
+                  <tbody className="divide-y divide-[#E2E8F0]">
                     {catalogItems.map((i) => (
                       <tr key={i.id}>
                         <td className="px-3 py-2 font-mono">{i.sku}</td>
@@ -618,8 +618,8 @@ export function AdministrationPage() {
       {/* ESCALATION POLICY TAB */}
       {tab === 'policy' && (
         <Card className="max-w-xl p-6">
-          <h3 className="text-sm font-bold text-[#112D4E]">Hierarchical Escalation Thresholds</h3>
-          <p className="mt-1 text-xs text-[#112D4E]/65">
+          <h3 className="text-sm font-bold text-[#172B4D]">Hierarchical Escalation Thresholds</h3>
+          <p className="mt-1 text-xs text-[#172B4D]/65">
             Evaluated automatically every 60 seconds by the local background scheduler. Default SLAs: 60 / 240 / 1440 min.
           </p>
           <form onSubmit={handleSavePolicy} className="mt-4 space-y-4 text-sm">
@@ -691,7 +691,7 @@ export function AdministrationPage() {
             <Card className="overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#F9F7F7] uppercase text-[#112D4E]/65">
+                  <thead className="bg-[#F4F7FB] uppercase text-[#172B4D]/65">
                     <tr>
                       <th className="px-4 py-2.5">Timestamp</th>
                       <th className="px-4 py-2.5">Actor</th>
@@ -700,9 +700,9 @@ export function AdministrationPage() {
                       <th className="px-4 py-2.5">Details</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#DBE2EF]">
+                  <tbody className="divide-y divide-[#E2E8F0]">
                     {(auditLogs || []).map((log) => (
-                      <tr key={log.id} className="hover:bg-[#F9F7F7]/70">
+                      <tr key={log.id} className="hover:bg-[#F4F7FB]/70">
                         <td className="px-4 py-2.5 font-mono whitespace-nowrap">
                           {new Date(log.created_at).toLocaleString()}
                         </td>
@@ -714,7 +714,7 @@ export function AdministrationPage() {
                           {log.entity_type}
                           {log.entity_id ? `#${log.entity_id}` : ''}
                         </td>
-                        <td className="px-4 py-2.5 max-w-md truncate font-mono text-[11px] text-[#112D4E]/75">
+                        <td className="px-4 py-2.5 max-w-md truncate font-mono text-[11px] text-[#172B4D]/75">
                           {log.details ? JSON.stringify(log.details) : '—'}
                         </td>
                       </tr>
@@ -766,7 +766,7 @@ export function AdministrationPage() {
 
           <div>
             <label className="mb-1 block text-xs font-semibold">Assigned Roles *</label>
-            <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-[#DBE2EF] bg-[#F9F7F7] p-2.5 text-xs">
+            <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F4F7FB] p-2.5 text-xs">
               {(roles || []).map((r) => (
                 <label key={r.code} className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -820,14 +820,14 @@ export function AdministrationPage() {
       >
         {editingRole && (
           <div className="space-y-4 text-xs">
-            <p className="text-[#112D4E]/75">
+            <p className="text-[#172B4D]/75">
               Changes persist to PostgreSQL <code>role_permissions</code> and take effect immediately on API requests and user sessions.
             </p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 max-h-96 overflow-y-auto rounded-lg border border-[#DBE2EF] bg-[#F9F7F7] p-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 max-h-96 overflow-y-auto rounded-lg border border-[#E2E8F0] bg-[#F4F7FB] p-3">
               {(allPermissions || []).map((p) => {
                 const checked = rolePermDraft.includes(p.code);
                 return (
-                  <label key={p.code} className="flex items-start gap-2 rounded bg-white p-2 border border-[#DBE2EF] cursor-pointer">
+                  <label key={p.code} className="flex items-start gap-2 rounded bg-white p-2 border border-[#E2E8F0] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={checked}
@@ -838,8 +838,8 @@ export function AdministrationPage() {
                       }
                     />
                     <div>
-                      <div className="font-mono font-semibold text-[#112D4E]">{p.code}</div>
-                      {p.description && <div className="text-[11px] text-[#112D4E]/60">{p.description}</div>}
+                      <div className="font-mono font-semibold text-[#172B4D]">{p.code}</div>
+                      {p.description && <div className="text-[11px] text-[#172B4D]/60">{p.description}</div>}
                     </div>
                   </label>
                 );

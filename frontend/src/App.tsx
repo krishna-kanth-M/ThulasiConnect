@@ -44,7 +44,7 @@ function ProtectedRoute({
   const { user, loading, hasPermission, hasRole } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F6F8FB] p-6">
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F7FB] p-6">
         <LoadingState message="Verifying ThulasiConnect session..." />
       </div>
     );
@@ -77,7 +77,7 @@ export default function App() {
           <BrowserRouter basename={basename === '/' ? undefined : basename}>
             <Suspense
               fallback={
-                <div className="flex min-h-screen items-center justify-center bg-[#F6F8FB] p-6">
+                <div className="flex min-h-screen items-center justify-center bg-[#F4F7FB] p-6">
                   <LoadingState message="Loading ThulasiConnect workspace..." />
                 </div>
               }

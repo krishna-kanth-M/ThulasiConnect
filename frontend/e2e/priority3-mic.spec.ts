@@ -163,7 +163,7 @@ test('P3-2: Local Test Microphone operates offline with ZERO network/WS calls, R
   await installMockMediaDevices(page);
   await signIn(page, 'pharmacist.rspuram@thulasipharmacy.local');
 
-  await page.getByRole('navigation').getByRole('link', { name: 'Live Call Desk', exact: true }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Live Calls', exact: true }).click();
   await expect(page.locator('#mic-device-select option')).toHaveCount(2);
   await expect(page.locator('#mic-device-select')).toContainText('Internal Array (Realtek HD Audio)');
   await expect(page.locator('#mic-device-select')).toContainText('OnePlus Buds Pro Hands-Free AG Audio');
@@ -233,7 +233,7 @@ test('P3-3: Branch Manager can use Test Microphone; Owner has zero access to mic
   await installMockMediaDevices(page);
   await signIn(page, 'manager.rspuram@thulasipharmacy.local');
 
-  await page.getByRole('navigation').getByRole('link', { name: 'Live Call Desk', exact: true }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Live Calls', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Test Microphone' })).toBeVisible();
   await page.getByRole('button', { name: 'Sign Out' }).click();
   await page.waitForURL('/login');

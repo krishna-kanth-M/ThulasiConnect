@@ -19,8 +19,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sarvamai import AsyncSarvamAI
-
 from app.core.config import get_settings
 from app.services.transcription.languages import (
     contains_indic_script,
@@ -79,7 +77,15 @@ class SarvamTranslationService:
     """Stateless async client translating finalized non-English pharmacy segments to English."""
 
     def __init__(self, client_factory: Callable[[str], Any] | None = None) -> None:
-        self._client_factory = client_factory or (lambda key: AsyncSarvamAI(api_subscription_key=key))
+        self._client_factory = client_factory or self._default_client_factory
+
+    @staticmethod
+    def _default_client_factory(key: str) -> Any:
+        try:
+            from sarvamai import AsyncSarvamAI
+        except ImportError as exc:
+            raise RuntimeError("sarvamai SDK is not installed in backend environment.") from exc
+        return AsyncSarvamAI(api_subscription_key=key)
 
     async def translate_to_english(
         self,
@@ -139,8 +145,9 @@ class SarvamTranslationService:
             src_arg = "auto"
 
         t0 = time.perf_counter()
-        client = self._client_factory(api_key)
+        client: Any = None
         try:
+            client = self._client_factory(api_key)
             parts = _split_text_for_mayura(cleaned)
             translated_parts: list[str] = []
             detected_src: str | None = None

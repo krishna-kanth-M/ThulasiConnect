@@ -13,6 +13,7 @@ from app.core.rbac import ensure_roles_and_permissions_seeded
 from app.routers import (
     auth,
     calls,
+    catalog,
     customers,
     dashboard,
     followups,
@@ -26,6 +27,7 @@ from app.routers import (
     users,
 )
 from app.routers.calls import ensure_call_outcomes_seeded
+from app.services.catalog_service import seed_dev_test_catalogue
 from app.services.scheduler import escalation_scheduler
 from app.services.shopaid_adapter import ensure_shopaid_config
 from app.services.telephony_adapter import ensure_telephony_config
@@ -43,6 +45,8 @@ async def lifespan(_app: FastAPI):
         ensure_call_outcomes_seeded(db)
         ensure_shopaid_config(db)
         ensure_telephony_config(db)
+        if settings.app_env.strip().lower() in ("development", "dev", "test"):
+            seed_dev_test_catalogue(db)
         db.commit()
     finally:
         db.close()
@@ -80,6 +84,7 @@ app.include_router(customers.router)
 app.include_router(calls.router)
 app.include_router(transcription.router)
 app.include_router(requests.router)
+app.include_router(catalog.router)
 app.include_router(followups.router)
 app.include_router(dashboard.router)
 app.include_router(notifications.router)

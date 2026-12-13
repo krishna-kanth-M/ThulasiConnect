@@ -151,7 +151,7 @@ export function CallsPage() {
       <Card className="p-4 space-y-3">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="relative">
-            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#112D4E]/45" />
+            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#172B4D]/45" />
             <input
               type="text"
               value={search}
@@ -230,7 +230,7 @@ export function CallsPage() {
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#F9F7F7] text-xs uppercase text-[#112D4E]/65">
+              <thead className="bg-[#F4F7FB] text-xs uppercase text-[#172B4D]/65">
                 <tr>
                   <th className="px-4 py-3">Call Ref</th>
                   <th className="px-4 py-3">Date & Time</th>
@@ -242,23 +242,23 @@ export function CallsPage() {
                   <th className="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#DBE2EF]">
+              <tbody className="divide-y divide-[#E2E8F0]">
                 {calls.map((c) => {
                   const src = SOURCE_LABELS[c.call_source_type] || { label: c.call_source_type, tone: 'blue' as const };
                   return (
-                    <tr key={c.id} className="hover:bg-[#F9F7F7]/70">
-                      <td className="px-4 py-3 font-mono text-xs font-semibold text-[#3F72AF]">{c.call_reference}</td>
-                      <td className="px-4 py-3 text-xs text-[#112D4E]/80">
+                    <tr key={c.id} className="hover:bg-[#F4F7FB]/70">
+                      <td className="px-4 py-3 font-mono text-xs font-semibold text-[#1D4ED8]">{c.call_reference}</td>
+                      <td className="px-4 py-3 text-xs text-[#172B4D]/80">
                         {new Date(c.started_at).toLocaleString()}
-                        <div className="text-[11px] uppercase text-[#112D4E]/55">{c.call_direction}</div>
+                        <div className="text-[11px] uppercase text-[#172B4D]/55">{c.call_direction}</div>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="font-medium text-[#112D4E]">{c.customer_name || 'Unspecified'}</div>
-                        <div className="text-xs text-[#112D4E]/60">{c.customer_phone || 'No phone'}</div>
+                        <div className="font-medium text-[#172B4D]">{c.customer_name || 'Unspecified'}</div>
+                        <div className="text-xs text-[#172B4D]/60">{c.customer_phone || 'No phone'}</div>
                       </td>
                       <td className="px-4 py-3 text-xs">
                         <div className="font-medium">{c.branch_name || `Branch #${c.branch_id}`}</div>
-                        <div className="text-[#112D4E]/60">{c.employee_name || 'Unassigned'}</div>
+                        <div className="text-[#172B4D]/60">{c.employee_name || 'Unassigned'}</div>
                       </td>
                       <td className="px-4 py-3">
                         <Badge tone={src.tone}>{src.label}</Badge>
@@ -275,16 +275,16 @@ export function CallsPage() {
                         >
                           {c.registration_status}
                         </Badge>
-                        {c.outcome_label && <div className="mt-1 text-[11px] text-[#112D4E]/70">{c.outcome_label}</div>}
+                        {c.outcome_label && <div className="mt-1 text-[11px] text-[#172B4D]/70">{c.outcome_label}</div>}
                       </td>
-                      <td className="px-4 py-3 text-xs text-[#112D4E]/75">
+                      <td className="px-4 py-3 text-xs text-[#172B4D]/75">
                         <div className="flex items-center gap-2">
                           <span>{c.request_count} req</span>
                           <span>•</span>
                           <span>{c.followup_count} fu</span>
                           {c.has_transcript && (
                             <span title="Text transcript stored">
-                              <FileText className="h-3.5 w-3.5 text-[#3F72AF]" />
+                              <FileText className="h-3.5 w-3.5 text-[#1D4ED8]" />
                             </span>
                           )}
                         </div>
@@ -320,7 +320,7 @@ export function CallsPage() {
                 className={inputClass}
               />
               {customerSuggestions.length > 0 && (
-                <div className="mt-1 rounded-lg border border-[#DBE2EF] bg-[#F9F7F7] p-1.5 text-xs space-y-1">
+                <div className="mt-1 rounded-lg border border-[#E2E8F0] bg-[#F4F7FB] p-1.5 text-xs space-y-1">
                   {customerSuggestions.map((cs) => (
                     <button
                       key={cs.id}
@@ -333,7 +333,7 @@ export function CallsPage() {
                       className="flex w-full items-center justify-between rounded px-2 py-1 text-left hover:bg-white cursor-pointer"
                     >
                       <span className="font-semibold">{cs.full_name}</span>
-                      <span className="font-mono text-[11px] text-[#3F72AF]">{cs.phone_number}</span>
+                      <span className="font-mono text-[11px] text-[#1D4ED8]">{cs.phone_number}</span>
                     </button>
                   ))}
                 </div>

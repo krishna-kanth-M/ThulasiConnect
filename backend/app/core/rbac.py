@@ -122,6 +122,7 @@ ROLE_DEFINITIONS: dict[str, dict[str, object]] = {
             "admin:settings",
             "admin:integrations",
             "admin:audit_logs",
+            "catalog:manage_prices",
         ],
     },
 }
@@ -398,7 +399,7 @@ def ensure_roles_and_permissions_seeded(db: Session) -> None:
                     .where(RolePermission.role_id == role.id)
                 ).all()
             )
-            if "admin:users" not in current_owner_perms:
+            if "admin:users" not in current_owner_perms or "catalog:manage_prices" not in current_owner_perms:
                 for pcode in cfg["permissions"]:  # type: ignore[iterable]
                     if pcode not in current_owner_perms:
                         db.add(RolePermission(role_id=role.id, permission_id=existing_perms[pcode].id))

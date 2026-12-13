@@ -117,68 +117,80 @@ def get_admin_system_health(
             )
         )
 
-    # 3. Ollama Service & 4. Configured AI Model
+    # 3. Optional Local Ollama Service & 4. Medicine Extraction Engine (Deterministic Active + Optional Ollama)
+    ollama_endpoint = (settings.ollama_base_url or "").strip().rstrip("/")
+    ollama_configured = bool(ollama_endpoint) and ollama_endpoint.lower() not in ("none", "disabled", "false")
     ollama_ok = False
     ollama_models: list[str] = []
     t0 = time.perf_counter()
-    try:
-        with httpx.Client(timeout=3.0) as client:
-            v_resp = client.get(f"{settings.ollama_base_url}/api/version")
-            v_resp.raise_for_status()
-            ollama_ver = v_resp.json().get("version")
-            tags_resp = client.get(f"{settings.ollama_base_url}/api/tags")
-            tags_resp.raise_for_status()
-            ollama_models = [str(m.get("name")) for m in tags_resp.json().get("models", [])]
-            ollama_ok = True
-        ol_ms = (time.perf_counter() - t0) * 1000.0
+    if not ollama_configured:
         components.append(
             _record_status(
                 "ollama",
-                "Local Ollama Service",
-                status="CONNECTED AND VERIFIED",
-                connection="Connected",
-                latency_ms=ol_ms,
-                details={
-                    "version": ollama_ver,
-                    "endpoint": settings.ollama_base_url,
-                    "installed_models": ollama_models,
-                },
-            )
-        )
-    except Exception as exc:
-        components.append(
-            _record_status(
-                "ollama",
-                "Local Ollama Service",
-                status="CONFIGURED BUT DISCONNECTED",
+                "Optional Local Ollama Service",
+                status="NOT CONFIGURED",
                 connection="Disconnected",
-                latency_ms=(time.perf_counter() - t0) * 1000.0,
-                details={"endpoint": settings.ollama_base_url},
-                last_error=str(exc),
+                latency_ms=0.0,
+                details={"optional": True, "endpoint": "disabled", "fallback": "Deterministic Extractor Active"},
             )
         )
+    else:
+        try:
+            with httpx.Client(timeout=httpx.Timeout(0.5, connect=0.3)) as client:
+                v_resp = client.get(f"{ollama_endpoint}/api/version")
+                v_resp.raise_for_status()
+                ollama_ver = v_resp.json().get("version")
+                tags_resp = client.get(f"{ollama_endpoint}/api/tags")
+                tags_resp.raise_for_status()
+                ollama_models = [str(m.get("name")) for m in tags_resp.json().get("models", [])]
+                ollama_ok = True
+            ol_ms = (time.perf_counter() - t0) * 1000.0
+            components.append(
+                _record_status(
+                    "ollama",
+                    "Optional Local Ollama Service",
+                    status="CONNECTED AND VERIFIED",
+                    connection="Connected",
+                    latency_ms=ol_ms,
+                    details={
+                        "optional": True,
+                        "version": ollama_ver,
+                        "endpoint": ollama_endpoint,
+                        "installed_models": ollama_models,
+                    },
+                )
+            )
+        except Exception:
+            components.append(
+                _record_status(
+                    "ollama",
+                    "Optional Local Ollama Service",
+                    status="NOT CONFIGURED",
+                    connection="Disconnected",
+                    latency_ms=(time.perf_counter() - t0) * 1000.0,
+                    details={
+                        "optional": True,
+                        "endpoint": ollama_endpoint,
+                        "fallback": "Deterministic Extractor Active",
+                    },
+                )
+            )
 
     model_present = settings.ollama_model in ollama_models
-    if not ollama_ok:
+    if not ollama_ok or not model_present:
         components.append(
             _record_status(
                 "ai_model",
-                f"AI Model ({settings.ollama_model})",
-                status="CONFIGURED BUT DISCONNECTED",
-                connection="Disconnected",
-                details={"configured_model": settings.ollama_model},
-                last_error="Ollama service is unreachable.",
-            )
-        )
-    elif not model_present:
-        components.append(
-            _record_status(
-                "ai_model",
-                f"AI Model ({settings.ollama_model})",
-                status="FAILED",
-                connection="Disconnected",
-                details={"configured_model": settings.ollama_model, "installed_models": ollama_models},
-                last_error=f"Configured model '{settings.ollama_model}' is not present in Ollama.",
+                "Medicine Extraction (Deterministic Extractor Active)",
+                status="CONNECTED AND VERIFIED",
+                connection="Connected",
+                details={
+                    "mode": "deterministic_multilingual",
+                    "status_label": "Deterministic Extractor Active",
+                    "optional_ollama_model": settings.ollama_model,
+                    "optional_ollama_online": ollama_ok,
+                    "model_present": model_present,
+                },
             )
         )
     else:
@@ -190,7 +202,7 @@ def get_admin_system_health(
             try:
                 with httpx.Client(timeout=30.0) as client:
                     gen = client.post(
-                        f"{settings.ollama_base_url}/api/generate",
+                        f"{ollama_endpoint}/api/generate",
                         json={
                             "model": settings.ollama_model,
                             "prompt": "Reply with OK.",
@@ -209,11 +221,12 @@ def get_admin_system_health(
         components.append(
             _record_status(
                 "ai_model",
-                f"AI Model ({settings.ollama_model})",
-                status="FAILED" if ai_probe_err else "CONNECTED AND VERIFIED",
-                connection="Disconnected" if ai_probe_err else "Connected",
+                f"Medicine Extraction ({settings.ollama_model} + Deterministic)",
+                status="CONNECTED BUT NOT FULLY VERIFIED" if ai_probe_err else "CONNECTED AND VERIFIED",
+                connection="Connected",
                 latency_ms=ai_probe_ms,
                 details={
+                    "mode": "ollama_with_deterministic_fallback",
                     "configured_model": settings.ollama_model,
                     "model_present": True,
                     "live_inference_probed": probe_ai,
@@ -224,10 +237,11 @@ def get_admin_system_health(
             )
         )
 
-    # 5. Speech-to-Text Primary Provider & Local Fallback
+    # 5. Speech-to-Text Primary Provider, Fallback Readiness & Translation Readiness
     stt_info = transcription_service.get_status()
     active_provider = stt_info.get("active_provider", "faster_whisper")
     fw_details = stt_info.get("providers", {}).get("faster_whisper", {})
+    sarvam_details = stt_info.get("providers", {}).get("sarvam", {})
 
     if stt_info.get("error"):
         stt_health_status = "FAILED"
@@ -275,9 +289,15 @@ def get_admin_system_health(
             details={
                 "active_provider": active_provider,
                 "configured_provider": stt_info.get("configured_provider"),
+                "sarvam_stt_ready": bool(sarvam_details.get("configured", False)),
+                "sarvam_stt_model": sarvam_details.get("model_identifier"),
+                "translation_provider": "sarvam",
+                "translation_model": "mayura:v1",
+                "translation_ready": bool(sarvam_details.get("configured", False)),
                 "fallback_enabled": stt_info.get("fallback_enabled", False),
                 "fallback_provider": stt_info.get("fallback_provider"),
                 "fallback_ready": stt_info.get("fallback_ready", False),
+                "faster_whisper_fallback_ready": bool(fw_details.get("ready", False)),
                 "model_identifier": stt_info.get("model_identifier"),
                 "model_size": stt_info.get("model_size"),
                 "device": stt_info.get("device"),

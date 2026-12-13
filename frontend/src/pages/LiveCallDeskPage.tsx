@@ -6,6 +6,7 @@ import {
   Languages,
   Mic,
   MicOff,
+  Pencil,
   Plus,
   RefreshCw,
   Save,
@@ -29,12 +30,23 @@ import type {
   CallDetailOut,
   CallOutcomeOut,
   CustomerOut,
+  MedicineCatalogItemOut,
   MedicineRequestItem,
   SegmentTranslateResponse,
   ShopAidCatalogItemOut,
   TranscriptSegment,
   TranscriptionStatusOut,
 } from '../types/api';
+import {
+  applyCatalogEntryToItem,
+  canonicalizeUnitUi,
+  computeItemPricingUi,
+  createEmptyMedicineItem,
+  isMeaningfulSegmentText,
+  mergeExtractedMedicines,
+  PACK_UNIT_OPTIONS,
+  recalculateOrderTotalsUi,
+} from '../features/live-desk/pricingUtils';
 import {
   buildExtractionTranscript,
   formatLanguageLabel,
@@ -46,8 +58,9 @@ import {
 import { Badge, Button, Card, ErrorBanner, inputClass, PageHeader, useToast } from '../components/ui';
 
 export function LiveCallDeskPage() {
-  const { user, hasRole } = useAuth();
+  const { user, hasRole, hasPermission } = useAuth();
   const { notify } = useToast();
+  const canEditCatalogPrices = hasPermission('catalog:manage_prices');
 
   // Left Panel — Call Registration & Customer
   const [activeCall, setActiveCall] = useState<CallDetailOut | null>(null);
@@ -64,9 +77,23 @@ export function LiveCallDeskPage() {
 
   // Center Panel — Live In-Memory Transcription
   const [language, setLanguage] = useState<SupportedLanguageCode>('auto');
+  const [autoTranslate, setAutoTranslate] = useState(false);
   const [speakerLabel, setSpeakerLabel] = useState<'Unknown speaker' | 'Speaker 1' | 'Speaker 2'>('Unknown speaker');
   const [micActive, setMicActive] = useState(false);
-  const [wsStatus, setWsStatus] = useState<'idle' | 'connecting' | 'listening' | 'processing' | 'error'>('idle');
+  const [wsStatus, setWsStatus] = useState<
+    'idle' | 'connecting' | 'listening' | 'processing' | 'reconnecting' | 'error'
+  >('idle');
+  const [providerState, setProviderState] = useState<
+    | 'Sarvam Connecting'
+    | 'Sarvam Active'
+    | 'Sarvam Reconnecting'
+    | 'Faster-Whisper Fallback Active'
+    | 'Transcription Error'
+    | 'Stopped'
+  >('Stopped');
+  const [isRealtimeStreaming, setIsRealtimeStreaming] = useState<boolean | null>(null);
+  const [reconnectInfo, setReconnectInfo] = useState<string | null>(null);
+  const [bufferWarning, setBufferWarning] = useState<string | null>(null);
   const [detectedLanguage, setDetectedLanguage] = useState<string | null>(null);
   const [segments, setSegments] = useState<TranscriptSegment[]>([]);
   const [partialCaption, setPartialCaption] = useState<{
@@ -84,24 +111,20 @@ export function LiveCallDeskPage() {
   // Right Panel — AI Extraction & Employee Confirmation
   const [extractingAi, setExtractingAi] = useState(false);
   const [aiResult, setAiResult] = useState<AIExtractResponse | null>(null);
-  const [items, setItems] = useState<MedicineRequestItem[]>([
-    {
-      medicine_name: '',
-      strength: '',
-      dosage_form: '',
-      quantity: '',
-      availability_status: 'unknown',
-      price_inquiry: false,
-      quoted_price: '',
-      verification_status: 'employee_confirmed',
-      notes: '',
-    },
-  ]);
+  const [items, setItems] = useState<MedicineRequestItem[]>([createEmptyMedicineItem()]);
   const [priority, setPriority] = useState<'low' | 'normal' | 'high' | 'urgent'>('normal');
   const [employeeNotes, setEmployeeNotes] = useState('');
   const [followupDueAt, setFollowupDueAt] = useState('');
   const [createFollowup, setCreateFollowup] = useState(true);
   const [savingRequest, setSavingRequest] = useState(false);
+
+  // Medicine Catalogue Search & Inline Price Edit (DB-backed)
+  const [medCatalogQuery, setMedCatalogQuery] = useState('');
+  const [medCatalogHits, setMedCatalogHits] = useState<MedicineCatalogItemOut[]>([]);
+  const [searchingMedCatalog, setSearchingMedCatalog] = useState(false);
+  const [editingPriceItemIdx, setEditingPriceItemIdx] = useState<number | null>(null);
+  const [editingPriceDraft, setEditingPriceDraft] = useState('');
+  const [savingCatalogPrice, setSavingCatalogPrice] = useState(false);
 
   // ShopAid CSV Reference Lookup (strictly read-only reference)
   const [catalogQuery, setCatalogQuery] = useState('');
@@ -109,9 +132,14 @@ export function LiveCallDeskPage() {
 
   // Audio/WebSocket refs (strictly in-memory, discarded immediately on stop/unmount)
   const wsRef = useRef<WebSocket | null>(null);
+  const wsExpectedCloseRef = useRef(false);
   const custSearchTimerRef = useRef<number | null>(null);
+  const extractTimerRef = useRef<number | null>(null);
+  const lastExtractedFingerprintRef = useRef<string>('');
+  const latestExtractSeqRef = useRef<number>(0);
 
   const closeSocketOnly = (sendStop = false) => {
+    wsExpectedCloseRef.current = true;
     if (wsRef.current) {
       if (sendStop && wsRef.current.readyState === WebSocket.OPEN) {
         wsRef.current.send(JSON.stringify({ type: 'stop' }));
@@ -155,6 +183,9 @@ export function LiveCallDeskPage() {
 
   useEffect(() => {
     return () => {
+      if (extractTimerRef.current) {
+        window.clearTimeout(extractTimerRef.current);
+      }
       cleanupAudioAndSocket(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -195,25 +226,25 @@ export function LiveCallDeskPage() {
     setDetectedLanguage(null);
     setTranscriptionError(null);
     setProviderWarning(null);
+    setBufferWarning(null);
     setActiveProviderLabel(null);
     setActiveModelUsed(null);
     setWsStatus('idle');
+    setProviderState('Stopped');
+    setIsRealtimeStreaming(null);
+    setReconnectInfo(null);
     setPriority('normal');
     setEmployeeNotes('');
     setFollowupDueAt('');
-    setItems([
-      {
-        medicine_name: '',
-        strength: '',
-        dosage_form: '',
-        quantity: '',
-        availability_status: 'unknown',
-        price_inquiry: false,
-        quoted_price: '',
-        verification_status: 'employee_confirmed',
-        notes: '',
-      },
-    ]);
+    setEditingPriceItemIdx(null);
+    setMedCatalogHits([]);
+    if (extractTimerRef.current) {
+      window.clearTimeout(extractTimerRef.current);
+      extractTimerRef.current = null;
+    }
+    lastExtractedFingerprintRef.current = '';
+    latestExtractSeqRef.current += 1;
+    setItems([createEmptyMedicineItem()]);
     notify('Live Call Desk reset for next call.', 'info');
   };
 
@@ -266,7 +297,18 @@ export function LiveCallDeskPage() {
     }
 
     try {
+      wsExpectedCloseRef.current = false;
+      setReconnectInfo(null);
+      setBufferWarning(null);
+      setProviderWarning(null);
+      setTranscriptionError(null);
       setWsStatus('connecting');
+      setProviderState(
+        sttStatus?.speech_to_text?.active_provider === 'faster_whisper'
+          ? 'Faster-Whisper Fallback Active'
+          : 'Sarvam Connecting',
+      );
+      setIsRealtimeStreaming(sttStatus?.speech_to_text?.active_provider !== 'faster_whisper');
       const wsUrl = buildLiveTranscriptionWsUrl();
       const ws = new WebSocket(wsUrl);
       ws.binaryType = 'arraybuffer';
@@ -275,7 +317,7 @@ export function LiveCallDeskPage() {
 
       ws.onopen = () => {
         // Priority 1/2/3 security contract: send JWT strictly in the first WebSocket JSON frame, never in query strings.
-        ws.send(JSON.stringify(createLiveWsAuthPayload(token, language, 16000, speakerLabel)));
+        ws.send(JSON.stringify(createLiveWsAuthPayload(token, language, 16000, speakerLabel, autoTranslate)));
       };
 
       ws.onmessage = (event) => {
@@ -283,6 +325,14 @@ export function LiveCallDeskPage() {
           const msg = JSON.parse(event.data);
           if (msg.type === 'ready') {
             authReady = true;
+            const supportsStream =
+              typeof msg.supports_streaming === 'boolean'
+                ? msg.supports_streaming
+                : msg.provider === 'sarvam';
+            setIsRealtimeStreaming(supportsStream);
+            setProviderState(
+              msg.provider === 'sarvam' ? 'Sarvam Active' : 'Faster-Whisper Fallback Active',
+            );
             if (msg.provider_name || msg.provider) {
               setActiveProviderLabel(msg.provider_name || msg.provider);
             }
@@ -313,19 +363,55 @@ export function LiveCallDeskPage() {
                 closeSocketOnly(false);
                 setMicActive(false);
                 setWsStatus('error');
+                setProviderState('Transcription Error');
                 setTranscriptionError(
                   micErr instanceof Error ? micErr.message : 'Unable to start AudioWorklet microphone capture.',
                 );
               });
           } else if (msg.type === 'provider_warning') {
             setProviderWarning(
-              msg.message || `Primary STT provider failed; using fallback '${msg.active_provider}'.`,
+              msg.message || 'Sarvam unavailable — Faster-Whisper fallback active. Transcription may be delayed.',
             );
-            if (msg.active_provider) {
-              setActiveProviderLabel(`${msg.active_provider} (Fallback)`);
-            }
+            setProviderState('Faster-Whisper Fallback Active');
+            setIsRealtimeStreaming(false);
+            setWsStatus('listening');
+            setReconnectInfo(null);
+            setActiveProviderLabel('Faster-Whisper (Delayed Batch Fallback)');
+          } else if (msg.type === 'buffer_warning') {
+            setBufferWarning(
+              msg.message || 'In-memory audio buffer reached capacity; oldest unconfirmed audio trimmed.',
+            );
           } else if (msg.type === 'status') {
-            setWsStatus(msg.state === 'processing' ? 'processing' : msg.state === 'error' ? 'error' : 'listening');
+            if (msg.state === 'processing') {
+              setWsStatus('processing');
+              setReconnectInfo(null);
+            } else if (msg.state === 'reconnecting') {
+              setWsStatus('reconnecting');
+              setProviderState('Sarvam Reconnecting');
+              if (typeof msg.attempt === 'number' && typeof msg.max_attempts === 'number') {
+                setReconnectInfo(`Attempt ${msg.attempt}/${msg.max_attempts}`);
+              } else {
+                setReconnectInfo('Reconnecting stream...');
+              }
+            } else if (msg.state === 'error') {
+              setWsStatus('error');
+              setProviderState('Transcription Error');
+              setReconnectInfo(null);
+            } else {
+              setWsStatus('listening');
+              setReconnectInfo(null);
+              if (msg.provider === 'faster_whisper') {
+                setProviderState('Faster-Whisper Fallback Active');
+                setIsRealtimeStreaming(false);
+              } else if (msg.provider === 'sarvam') {
+                setProviderState('Sarvam Active');
+                setIsRealtimeStreaming(true);
+              } else {
+                setProviderState((prev) =>
+                  prev === 'Faster-Whisper Fallback Active' ? prev : 'Sarvam Active',
+                );
+              }
+            }
           } else if (msg.type === 'partial') {
             const partialText = typeof msg.text === 'string' ? msg.text.trim() : '';
             if (partialText) {
@@ -396,12 +482,17 @@ export function LiveCallDeskPage() {
               }),
             );
           } else if (msg.type === 'stopped') {
+            wsExpectedCloseRef.current = true;
+            setReconnectInfo(null);
             setPartialCaption(null);
             setWsStatus('idle');
+            setProviderState('Stopped');
             setMicActive(false);
           } else if (msg.type === 'error') {
+            setReconnectInfo(null);
             setTranscriptionError(msg.message || 'Transcription error.');
             setWsStatus('error');
+            setProviderState('Transcription Error');
           }
         } catch {
           // ignore non-JSON frame
@@ -409,26 +500,45 @@ export function LiveCallDeskPage() {
       };
 
       ws.onerror = () => {
+        setReconnectInfo(null);
         setTranscriptionError('WebSocket connection error during live transcription.');
         setWsStatus('error');
+        setProviderState('Transcription Error');
         cleanupAudioAndSocket(false);
       };
 
       ws.onclose = (event) => {
+        const expected = wsExpectedCloseRef.current;
+        wsExpectedCloseRef.current = false;
+        mic.stop();
+        wsRef.current = null;
+        setMicActive(false);
+        setReconnectInfo(null);
         if (!authReady && event.code !== 1000) {
-          cleanupAudioAndSocket(false);
           setWsStatus('error');
+          setProviderState('Transcription Error');
           setTranscriptionError(
             (prev) => prev || 'WebSocket authentication or permission check rejected this session.',
           );
           return;
         }
-        setMicActive(false);
+        if (!expected && event.code !== 1000) {
+          setWsStatus('error');
+          setProviderState('Transcription Error');
+          setTranscriptionError(
+            (prev) =>
+              prev ||
+              'Live transcription WebSocket disconnected unexpectedly. Captured transcript segments have been preserved.',
+          );
+          return;
+        }
         setWsStatus((prev) => (prev === 'error' ? 'error' : 'idle'));
+        setProviderState((prev) => (prev === 'Transcription Error' ? prev : 'Stopped'));
       };
     } catch (err) {
       cleanupAudioAndSocket(false);
       setWsStatus('error');
+      setProviderState('Transcription Error');
       setTranscriptionError(
         err instanceof Error
           ? `Microphone permission or capture failed: ${err.message}`
@@ -441,6 +551,7 @@ export function LiveCallDeskPage() {
     cleanupAudioAndSocket(true);
     setPartialCaption(null);
     setWsStatus('idle');
+    setProviderState('Stopped');
     notify('Microphone stopped. Temporary audio buffers discarded.', 'info');
   };
 
@@ -499,6 +610,7 @@ export function LiveCallDeskPage() {
     if (!trimmed) return;
     const targetLang = language === 'auto' ? 'auto' : language;
     const needsTr = needsEnglishTranslationUi(trimmed, targetLang);
+    const shouldTranslate = autoTranslate && needsTr;
     const nextIdx = segments.length;
     const newSeg: TranscriptSegment = {
       sequence_index: nextIdx,
@@ -509,11 +621,11 @@ export function LiveCallDeskPage() {
       language: targetLang,
       confidence: null,
       is_edited: true,
-      translation_status: needsTr ? 'pending' : 'completed',
+      translation_status: shouldTranslate ? 'pending' : undefined,
     };
     setSegments((prev) => [...prev, newSeg]);
     setManualLine('');
-    if (needsTr) {
+    if (shouldTranslate) {
       void translateSegment(nextIdx, newSeg);
     }
   };
@@ -551,42 +663,156 @@ export function LiveCallDeskPage() {
     }
   };
 
-  const handleExtractAI = async () => {
-    const fullText = buildExtractionTranscript(segments);
-    if (fullText.length < 3) {
-      notify('Transcript is empty. Capture or type conversation text first.', 'error');
-      return;
-    }
+  const runMedicineExtraction = async (fullText: string, options: { isManual: boolean }) => {
+    const seq = ++latestExtractSeqRef.current;
     setExtractingAi(true);
     try {
       const res = await apiRequest<AIExtractResponse>('/api/transcription/extract', {
         method: 'POST',
         body: { transcript_text: fullText, language_hint: detectedLanguage || language },
       });
+      if (seq !== latestExtractSeqRef.current) {
+        return;
+      }
       setAiResult(res);
       if (res.summary_suggestion && !callSummary) {
         setCallSummary(res.summary_suggestion);
       }
       if (res.medicines.length > 0) {
-        setItems(
-          res.medicines.map((m) => ({
+        const mappedList: MedicineRequestItem[] = res.medicines.map((m) => {
+          const unit = m.quantity_unit ? canonicalizeUnitUi(m.quantity_unit) : '';
+          const mapped: MedicineRequestItem = {
+            catalog_item_id: m.catalog_item_id ?? null,
             medicine_name: m.medicine_name,
             strength: m.strength || '',
             dosage_form: m.dosage_form || '',
             quantity: m.quantity || '',
+            quantity_value: m.quantity_value || '',
+            quantity_unit: unit || (m.pack_unit ? canonicalizeUnitUi(m.pack_unit) : ''),
             availability_status: 'unknown',
-            price_inquiry: m.pricing_question,
-            quoted_price: '',
-            verification_status: m.verification_status,
+            price_inquiry: m.pricing_question || Boolean(m.unit_price),
+            quoted_price: m.unit_price && m.pack_unit ? `₹${m.unit_price} / ${m.pack_unit}` : '',
+            unit_price: m.unit_price ?? null,
+            line_total: m.line_total ?? null,
+            catalog_match_status: m.catalog_match_status,
+            price_status: m.price_status,
+            pack_size: m.pack_size ?? null,
+            pack_unit: m.pack_unit ?? null,
+            requires_confirmation: m.requires_confirmation,
+            confidence: m.confidence ?? null,
+            candidate_matches: m.candidate_matches || [],
+            is_test_seed: Boolean(m.candidate_matches?.some((c) => c.id === m.catalog_item_id && c.is_test_seed)),
+            // Never automatically mark AI-suggested medicines as Employee Confirmed
+            verification_status: m.verification_status === 'missing_info' ? 'missing_info' : 'ai_suggested',
+            is_manually_edited: false,
             notes: m.notes || '',
-          })),
+          };
+          const priced = computeItemPricingUi(mapped);
+          return { ...mapped, line_total: priced.lineTotalFormatted, price_status: priced.priceStatus };
+        });
+        setItems((prev) => mergeExtractedMedicines(prev, mappedList));
+      }
+      if (options.isManual) {
+        notify(
+          `Extracted ${res.medicines.length} item(s) (${res.model_used}). Review quantities, catalogue matches, and confirm before saving.`,
+          'info',
         );
       }
-      notify(`Local AI (${res.model_used}) extracted suggestions. Review and confirm before saving.`, 'info');
     } catch (err) {
-      notify(err instanceof ApiError ? err.detail : 'AI extraction failed.', 'error');
+      if (options.isManual) {
+        notify(err instanceof ApiError ? err.detail : 'AI extraction failed.', 'error');
+      }
     } finally {
-      setExtractingAi(false);
+      if (seq === latestExtractSeqRef.current) {
+        setExtractingAi(false);
+      }
+    }
+  };
+
+  // Automatic non-blocking extraction triggered whenever meaningful finalized transcript segments arrive
+  useEffect(() => {
+    const finalizedMeaningful = segments.filter(
+      (seg) => seg.is_final !== false && isMeaningfulSegmentText(seg.text),
+    );
+    if (finalizedMeaningful.length === 0) return;
+
+    const fingerprint = `${activeCall?.id ?? 'draft'}::${finalizedMeaningful
+      .map((s) => `${s.id ?? s.sequence_index}:${s.text.trim()}`)
+      .join('|')}`;
+    if (fingerprint === lastExtractedFingerprintRef.current) {
+      return;
+    }
+
+    if (extractTimerRef.current) {
+      window.clearTimeout(extractTimerRef.current);
+    }
+    extractTimerRef.current = window.setTimeout(() => {
+      const fullText = buildExtractionTranscript(finalizedMeaningful);
+      if (fullText.length < 3 || !isMeaningfulSegmentText(fullText)) {
+        return;
+      }
+      lastExtractedFingerprintRef.current = fingerprint;
+      void runMedicineExtraction(fullText, { isManual: false });
+    }, 220);
+
+    return () => {
+      if (extractTimerRef.current) {
+        window.clearTimeout(extractTimerRef.current);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [segments, activeCall?.id]);
+
+  const handleExtractAI = async () => {
+    const finalizedMeaningful = segments.filter(
+      (seg) => seg.is_final !== false && isMeaningfulSegmentText(seg.text),
+    );
+    const fullText = buildExtractionTranscript(finalizedMeaningful.length > 0 ? finalizedMeaningful : segments);
+    if (fullText.length < 3 || !isMeaningfulSegmentText(fullText)) {
+      notify('Transcript has no complete medicine inquiry yet. Capture or type conversation text first.', 'error');
+      return;
+    }
+    lastExtractedFingerprintRef.current = `${activeCall?.id ?? 'draft'}::${finalizedMeaningful
+      .map((s) => `${s.id ?? s.sequence_index}:${s.text.trim()}`)
+      .join('|')}`;
+    await runMedicineExtraction(fullText, { isManual: true });
+  };
+
+  const handleSearchMedCatalog = async () => {
+    setSearchingMedCatalog(true);
+    try {
+      const qParam = medCatalogQuery.trim() ? `?q=${encodeURIComponent(medCatalogQuery.trim())}` : '';
+      const res = await apiRequest<MedicineCatalogItemOut[]>(`/api/catalog${qParam}`);
+      setMedCatalogHits(res);
+    } catch {
+      setMedCatalogHits([]);
+    } finally {
+      setSearchingMedCatalog(false);
+    }
+  };
+
+  const handleSaveCatalogPrice = async (itemIdx: number, catalogId: number) => {
+    const trimmed = editingPriceDraft.trim();
+    if (trimmed && !/^\d+(?:\.\d{1,2})?$/.test(trimmed)) {
+      notify('Enter a valid non-negative price (up to 2 decimal places).', 'error');
+      return;
+    }
+    setSavingCatalogPrice(true);
+    try {
+      const updated = await apiRequest<MedicineCatalogItemOut>(`/api/catalog/${catalogId}`, {
+        method: 'PATCH',
+        body: trimmed ? { price_per_pack: trimmed } : { clear_price: true },
+      });
+      setItems((prev) =>
+        prev.map((x, idx) => (idx === itemIdx ? applyCatalogEntryToItem(x, updated) : x)),
+      );
+      setEditingPriceItemIdx(null);
+      setEditingPriceDraft('');
+      notify(`Catalogue price updated to ${updated.price_per_pack ? `₹${updated.price_per_pack}` : 'Unavailable'}.`);
+    } catch (err) {
+      notify(err instanceof ApiError ? err.detail : 'Failed to update catalogue price.', 'error');
+    } finally {
+      setSavingCatalogPrice(false);
     }
   };
 
@@ -682,14 +908,31 @@ export function LiveCallDeskPage() {
           employee_notes: employeeNotes.trim() || undefined,
           required_followup_at: dueIso,
           create_followup: Boolean(createFollowup && dueIso),
-          items: validItems.map((i) => ({
-            ...i,
-            strength: i.strength || null,
-            dosage_form: i.dosage_form || null,
-            quantity: i.quantity || null,
-            quoted_price: i.quoted_price || null,
-            notes: i.notes || null,
-          })),
+          items: validItems.map((i) => {
+            const qtyLabel =
+              i.quantity_value && i.quantity_unit
+                ? `${i.quantity_value} ${i.quantity_unit}`
+                : i.quantity || null;
+            const priced = computeItemPricingUi(i);
+            return {
+              catalog_item_id: i.catalog_item_id ?? null,
+              medicine_name: i.medicine_name.trim(),
+              strength: i.strength || null,
+              dosage_form: i.dosage_form || null,
+              quantity: qtyLabel,
+              quantity_value: i.quantity_value ? i.quantity_value : null,
+              quantity_unit: i.quantity_unit ? canonicalizeUnitUi(i.quantity_unit) : null,
+              availability_status: i.availability_status,
+              price_inquiry: i.price_inquiry || Boolean(i.unit_price),
+              quoted_price: priced.lineTotalFormatted
+                ? `₹${priced.lineTotalFormatted}`
+                : i.quoted_price || null,
+              unit_price: i.unit_price ? i.unit_price : null,
+              line_total: priced.lineTotalFormatted ? priced.lineTotalFormatted : null,
+              verification_status: i.verification_status,
+              notes: i.notes || null,
+            };
+          }),
         },
       });
       notify(
@@ -735,17 +978,17 @@ export function LiveCallDeskPage() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* LEFT PANEL: Call Registration & Customer */}
         <Card className="p-4 xl:col-span-3">
-          <h2 className="border-b border-[#DBE2EF] pb-2.5 text-sm font-bold text-[#112D4E]">
+          <h2 className="border-b border-[#E2E8F0] pb-2.5 text-sm font-bold text-[#172B4D]">
             1. Call Registration & Customer
           </h2>
 
           <div className="mt-3 space-y-3 text-xs">
-            <div className="rounded-lg bg-[#F9F7F7] p-2.5">
-              <div className="text-[#112D4E]/60">Employee / Branch</div>
-              <div className="font-semibold text-[#112D4E]">{user?.full_name}</div>
-              <div className="text-[#112D4E]/70">{user?.branch_name || 'Organization Scope'}</div>
+            <div className="rounded-lg bg-[#F4F7FB] p-2.5">
+              <div className="text-[#172B4D]/60">Employee / Branch</div>
+              <div className="font-semibold text-[#172B4D]">{user?.full_name}</div>
+              <div className="text-[#172B4D]/70">{user?.branch_name || 'Organization Scope'}</div>
               {activeCall && (
-                <div className="mt-1 font-mono text-[11px] text-[#3F72AF]">Ref: {activeCall.call_reference}</div>
+                <div className="mt-1 font-mono text-[11px] text-[#1D4ED8]">Ref: {activeCall.call_reference}</div>
               )}
             </div>
 
@@ -797,7 +1040,7 @@ export function LiveCallDeskPage() {
                 className={inputClass}
               />
               {customerMatches.length > 0 && (
-                <div className="mt-1 rounded-lg border border-[#DBE2EF] bg-[#F9F7F7] p-1.5 space-y-1">
+                <div className="mt-1 rounded-lg border border-[#E2E8F0] bg-[#F4F7FB] p-1.5 space-y-1">
                   {customerMatches.map((cm) => (
                     <button
                       key={cm.id}
@@ -809,8 +1052,8 @@ export function LiveCallDeskPage() {
                       }}
                       className="flex w-full items-center justify-between rounded px-2 py-1 text-left hover:bg-white cursor-pointer"
                     >
-                      <span className="font-semibold text-[#112D4E]">{cm.full_name}</span>
-                      <span className="font-mono text-[11px] text-[#3F72AF]">{cm.phone_number}</span>
+                      <span className="font-semibold text-[#172B4D]">{cm.full_name}</span>
+                      <span className="font-mono text-[11px] text-[#1D4ED8]">{cm.phone_number}</span>
                     </button>
                   ))}
                 </div>
@@ -845,7 +1088,7 @@ export function LiveCallDeskPage() {
 
             <Button
               type="button"
-              variant="secondary"
+              variant="ai"
               className="w-full"
               disabled={registeringCall || Boolean(activeCall)}
               onClick={handleRegisterCall}
@@ -860,18 +1103,53 @@ export function LiveCallDeskPage() {
 
         {/* CENTER PANEL: Live Transcription Workspace */}
         <Card className="flex flex-col p-4 xl:col-span-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DBE2EF] pb-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2.5">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm font-bold text-[#112D4E]">2. Live Transcription</h2>
-                <Badge tone={sttStatus?.speech_to_text?.ready === false ? 'amber' : 'blue'}>
-                  Provider: {activeProviderLabel || sttStatus?.speech_to_text?.display_name || 'Configured STT'}
+                <h2 className="text-sm font-bold text-[#172B4D]">2. Live Transcription</h2>
+                <Badge
+                  tone={
+                    providerState === 'Sarvam Active'
+                      ? 'green'
+                      : providerState === 'Sarvam Reconnecting' ||
+                          providerState === 'Faster-Whisper Fallback Active'
+                        ? 'amber'
+                        : providerState === 'Transcription Error'
+                          ? 'red'
+                          : 'blue'
+                  }
+                >
+                  {providerState === 'Stopped'
+                    ? `Ready: ${activeProviderLabel || sttStatus?.speech_to_text?.display_name || 'Sarvam AI'}`
+                    : providerState}
+                  {providerState === 'Sarvam Reconnecting' && reconnectInfo ? ` (${reconnectInfo})` : ''}
                 </Badge>
+                {isRealtimeStreaming !== null && providerState !== 'Stopped' && (
+                  <Badge tone={isRealtimeStreaming ? 'blue' : 'amber'}>
+                    {isRealtimeStreaming ? 'Realtime Streaming' : 'Delayed Batch Processing'}
+                  </Badge>
+                )}
               </div>
-              <p className="text-[11px] text-[#112D4E]/60">
-                Status: <span className="font-semibold uppercase">{wsStatus}</span>
-                {detectedLanguage ? ` • Detected: ${detectedLanguage}` : ''}
-              </p>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[#172B4D]/60">
+                <span>WS Status:</span>
+                <Badge
+                  tone={
+                    wsStatus === 'listening'
+                      ? 'green'
+                      : wsStatus === 'reconnecting'
+                        ? 'amber'
+                        : wsStatus === 'error'
+                          ? 'red'
+                          : wsStatus === 'connecting' || wsStatus === 'processing'
+                            ? 'blue'
+                            : 'neutral'
+                  }
+                >
+                  {wsStatus.toUpperCase()}
+                  {reconnectInfo ? ` (${reconnectInfo})` : ''}
+                </Badge>
+                {detectedLanguage ? <span>• Detected: {detectedLanguage}</span> : null}
+              </div>
             </div>
             <div className="flex items-center gap-2">
               {!micActive ? (
@@ -948,9 +1226,39 @@ export function LiveCallDeskPage() {
             </div>
           </div>
 
+          <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-[#172B4D]/80">
+            <input
+              type="checkbox"
+              checked={autoTranslate}
+              onChange={(e) => {
+                const nextVal = e.target.checked;
+                setAutoTranslate(nextVal);
+                if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+                  wsRef.current.send(JSON.stringify({ type: 'config', auto_translate: nextVal }));
+                }
+              }}
+              className="rounded border-[#E2E8F0]"
+            />
+            <span>Auto-translate non-English speech to English (optional)</span>
+          </label>
+
           {providerWarning && (
-            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              <strong>Provider Notice:</strong> {providerWarning}
+            <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+              <div className="font-semibold">Provider Fallback Notice</div>
+              <div>{providerWarning}</div>
+            </div>
+          )}
+
+          {bufferWarning && (
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <span>{bufferWarning}</span>
+              <button
+                type="button"
+                onClick={() => setBufferWarning(null)}
+                className="font-semibold underline cursor-pointer"
+              >
+                Dismiss
+              </button>
             </div>
           )}
 
@@ -961,10 +1269,10 @@ export function LiveCallDeskPage() {
           )}
 
           {/* Transcript Segment Stream (Editable for correcting speech errors) */}
-          <div className="mt-3 flex-1 space-y-2 overflow-y-auto rounded-lg border border-[#DBE2EF] bg-[#F9F7F7] p-3 min-h-[260px] max-h-[420px]">
+          <div className="mt-3 flex-1 space-y-2 overflow-y-auto rounded-lg border border-[#E2E8F0] bg-[#F4F7FB] p-3 min-h-[260px] max-h-[420px]">
             {segments.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center py-10 text-center text-xs text-[#112D4E]/60">
-                <p className="font-semibold text-[#112D4E]">Ready for authorized live speech or manual entry</p>
+              <div className="flex h-full flex-col items-center justify-center py-10 text-center text-xs text-[#172B4D]/60">
+                <p className="font-semibold text-[#172B4D]">Ready for authorized live speech or manual entry</p>
                 <p className="mt-1 max-w-sm">
                   Click <strong>Start Mic</strong> to stream temporary 4-second in-memory audio chunks to the active
                   transcription engine, or type notes below for manual telephone calls.
@@ -972,8 +1280,13 @@ export function LiveCallDeskPage() {
               </div>
             ) : (
               segments.map((seg, idx) => {
+                const canTranslateOnDemand =
+                  needsEnglishTranslationUi(seg.text, seg.language) &&
+                  !seg.translated_text_en &&
+                  seg.translation_status !== 'pending' &&
+                  seg.translation_status !== 'processing' &&
+                  seg.translation_status !== 'failed';
                 const showTranslationBox =
-                  needsEnglishTranslationUi(seg.text, seg.language) ||
                   Boolean(seg.translated_text_en) ||
                   seg.translation_status === 'failed' ||
                   seg.translation_status === 'outdated' ||
@@ -983,8 +1296,8 @@ export function LiveCallDeskPage() {
                 const langLabel = formatLanguageLabel(seg.language);
 
                 return (
-                  <div key={idx} className="rounded-lg border border-[#DBE2EF] bg-white p-2.5 text-xs">
-                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#112D4E]/65">
+                  <div key={idx} className="rounded-lg border border-[#E2E8F0] bg-white p-2.5 text-xs">
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#172B4D]/65">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge tone="blue">{seg.speaker_label}</Badge>
                         <span className="font-mono">
@@ -993,12 +1306,22 @@ export function LiveCallDeskPage() {
                         <Badge tone="neutral">Language: {langLabel}</Badge>
                       </div>
                       <div className="flex items-center gap-2">
+                        {canTranslateOnDemand && (
+                          <button
+                            type="button"
+                            onClick={() => void translateSegment(idx, seg)}
+                            className="inline-flex items-center gap-1 rounded border border-[#E2E8F0] bg-[#F4F7FB] px-1.5 py-0.5 text-[10px] font-medium text-[#1D4ED8] hover:bg-[#EFF6FF] cursor-pointer"
+                          >
+                            <Languages className="h-3 w-3" />
+                            Translate
+                          </button>
+                        )}
                         {seg.confidence !== null && <span>Conf: {Math.round(seg.confidence * 100)}%</span>}
                         {seg.is_edited && <Badge tone="green">Edited</Badge>}
                       </div>
                     </div>
                     <div className="mt-1">
-                      <span className="text-[10px] font-semibold uppercase tracking-wide text-[#112D4E]/55">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-[#172B4D]/55">
                         Original
                       </span>
                       <textarea
@@ -1022,15 +1345,15 @@ export function LiveCallDeskPage() {
                             }),
                           );
                         }}
-                        className="mt-0.5 w-full rounded border border-transparent bg-transparent p-1 text-xs text-[#112D4E] focus:border-[#3F72AF] focus:bg-[#F9F7F7] focus:outline-none"
+                        className="mt-0.5 w-full rounded border border-transparent bg-transparent p-1 text-xs text-[#172B4D] focus:border-[#3B82F6] focus:bg-[#F4F7FB] focus:outline-none"
                       />
                     </div>
 
                     {showTranslationBox && (
-                      <div className="mt-2 rounded-md border border-[#E4E9F0] bg-[#F6F8FB] p-2">
+                      <div className="mt-2 rounded-md border border-[#E2E8F0] bg-[#F4F7FB] p-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#17365D]">
-                            <Languages className="h-3.5 w-3.5 text-[#2F6BBA]" />
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#173B67]">
+                            <Languages className="h-3.5 w-3.5 text-[#1D4ED8]" />
                             <span>English</span>
                             <Badge tone={trMeta.tone}>{trMeta.label}</Badge>
                           </div>
@@ -1052,18 +1375,18 @@ export function LiveCallDeskPage() {
                           <p
                             className={`mt-1 text-xs ${
                               seg.translation_status === 'outdated'
-                                ? 'text-[#112D4E]/60 line-through'
-                                : 'text-[#112D4E]'
+                                ? 'text-[#172B4D]/60 line-through'
+                                : 'text-[#172B4D]'
                             }`}
                           >
                             {seg.translated_text_en}
                           </p>
                         ) : seg.translation_status === 'failed' ? (
-                          <p className="mt-1 text-[11px] text-[#C74646]">
+                          <p className="mt-1 text-[11px] text-[#DC2626]">
                             {seg.translation_error || 'Translation unavailable. Original text is preserved.'}
                           </p>
                         ) : (
-                          <p className="mt-1 text-[11px] italic text-[#112D4E]/60">
+                          <p className="mt-1 text-[11px] italic text-[#172B4D]/60">
                             Translating speech to English...
                           </p>
                         )}
@@ -1074,8 +1397,8 @@ export function LiveCallDeskPage() {
               })
             )}
             {partialCaption && (
-              <div className="rounded-lg border border-dashed border-[#2F6BBA]/50 bg-[#EAF1F8]/50 p-2.5 text-xs text-[#17365D]">
-                <div className="mb-1 flex items-center justify-between text-[11px] text-[#2F6BBA]">
+              <div className="rounded-lg border border-dashed border-[#3B82F6]/50 bg-[#EFF6FF]/50 p-2.5 text-xs text-[#173B67]">
+                <div className="mb-1 flex items-center justify-between text-[11px] text-[#1D4ED8]">
                   <span className="font-semibold">Live Partial Caption (Not Saved Until Final)</span>
                   {partialCaption.language && <span className="uppercase">{partialCaption.language}</span>}
                 </div>
@@ -1105,7 +1428,7 @@ export function LiveCallDeskPage() {
             </Button>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#DBE2EF] pt-3">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3">
             <Button
               type="button"
               variant="secondary"
@@ -1114,7 +1437,7 @@ export function LiveCallDeskPage() {
               onClick={handleExtractAI}
             >
               <Sparkles className="h-3.5 w-3.5" />
-              {extractingAi ? 'Running Local Ollama...' : 'Extract Suggestions (Local AI)'}
+              {extractingAi ? 'Extracting...' : 'Extract Medicine Suggestions'}
             </Button>
             <Button
               type="button"
@@ -1131,15 +1454,18 @@ export function LiveCallDeskPage() {
 
         {/* RIGHT PANEL: Extracted Requirements & Employee Confirmation */}
         <Card className="flex flex-col p-4 xl:col-span-4">
-          <div className="border-b border-[#DBE2EF] pb-2.5">
-            <h2 className="text-sm font-bold text-[#112D4E]">3. Customer Requirements & Confirmation</h2>
-            <p className="text-[11px] text-[#112D4E]/60">
+          <div className="border-b border-[#E2E8F0] pb-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-[#172B4D]">3. Customer Requirements & Confirmation</h2>
+              {extractingAi && <Badge tone="purple">Extracting</Badge>}
+            </div>
+            <p className="text-[11px] text-[#172B4D]/60">
               AI suggestions require explicit pharmacist confirmation before saving.
             </p>
           </div>
 
           {aiResult && (
-            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900">
+            <div className="mt-3 rounded-lg border border-violet-200 bg-violet-50 p-2.5 text-[11px] text-violet-900">
               <div className="flex items-center gap-1.5 font-semibold">
                 <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
                 <span>AI Suggestion Notice ({aiResult.model_used})</span>
@@ -1154,10 +1480,99 @@ export function LiveCallDeskPage() {
             </div>
           )}
 
-          {/* Optional ShopAid CSV Reference Lookup */}
-          <div className="mt-3 rounded-lg border border-[#DBE2EF] bg-[#F9F7F7] p-2.5">
+          {/* Database Medicine Catalogue Search */}
+          <div className="mt-3 rounded-lg border border-[#E2E8F0] bg-[#F4F7FB] p-2.5">
             <div className="mb-1.5 flex items-center justify-between text-[11px]">
-              <span className="font-semibold text-[#112D4E]">ShopAid Reference Lookup (CSV Snapshot)</span>
+              <span className="font-semibold text-teal-800">Medicine Catalogue Search</span>
+              <span className="text-[10px] text-slate-500">Database-backed pack pricing</span>
+            </div>
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                aria-label="Search database medicine catalogue"
+                value={medCatalogQuery}
+                onChange={(e) => setMedCatalogQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void handleSearchMedCatalog();
+                  }
+                }}
+                placeholder="Search catalogue (e.g. Paracetamol, ORS)..."
+                className="flex-1 rounded-md border border-[#E2E8F0] bg-white px-2.5 py-1 text-xs"
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={searchingMedCatalog}
+                onClick={() => void handleSearchMedCatalog()}
+                aria-label="Search Catalogue"
+              >
+                <Search className="h-3.5 w-3.5" />
+                <span>Search</span>
+              </Button>
+            </div>
+            {medCatalogHits.length > 0 && (
+              <div className="mt-2 max-h-28 space-y-1 overflow-y-auto text-[11px]">
+                {medCatalogHits.map((cat) => (
+                  <div
+                    key={cat.id}
+                    className="flex items-center justify-between gap-2 rounded border border-teal-100 bg-white px-2 py-1"
+                  >
+                    <div className="min-w-0 truncate">
+                      <span className="font-semibold text-teal-800">{cat.generic_name}</span>{' '}
+                      {cat.strength ? <span className="text-slate-600">{cat.strength}</span> : null}{' '}
+                      <span className="text-slate-500">({cat.dosage_form})</span> •{' '}
+                      <span className="font-semibold text-[#172B4D]">
+                        {cat.price_per_pack ? `₹${cat.price_per_pack}/${cat.pack_unit}` : 'Price Unavailable'}
+                      </span>
+                      {cat.is_test_seed && (
+                        <span className="ml-1 rounded bg-slate-100 px-1 py-0.5 text-[9px] text-slate-500">
+                          TEST
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setItems((prev) => {
+                          const hasEmptyFirst =
+                            prev.length === 1 && !prev[0].medicine_name.trim() && !prev[0].catalog_item_id;
+                          const seedItem: MedicineRequestItem = applyCatalogEntryToItem(
+                            {
+                              medicine_name: '',
+                              strength: '',
+                              dosage_form: '',
+                              quantity: '',
+                              quantity_value: '',
+                              quantity_unit: cat.pack_unit,
+                              availability_status: 'unknown',
+                              price_inquiry: true,
+                              quoted_price: null,
+                              verification_status: 'ai_suggested',
+                              is_manually_edited: true,
+                              notes: cat.notes || null,
+                            },
+                            cat,
+                          );
+                          return hasEmptyFirst ? [seedItem] : [...prev, seedItem];
+                        });
+                      }}
+                      className="shrink-0 font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+                    >
+                      + Use
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Optional ShopAid CSV Reference Lookup */}
+          <div className="mt-3 rounded-lg border border-[#E2E8F0] bg-[#F4F7FB] p-2.5">
+            <div className="mb-1.5 flex items-center justify-between text-[11px]">
+              <span className="font-semibold text-[#172B4D]">ShopAid Reference Lookup (CSV Snapshot)</span>
               <Badge tone="neutral">Live API Disconnected</Badge>
             </div>
             <div className="flex gap-1.5">
@@ -1166,7 +1581,7 @@ export function LiveCallDeskPage() {
                 value={catalogQuery}
                 onChange={(e) => setCatalogQuery(e.target.value)}
                 placeholder="Search reference catalog..."
-                className="flex-1 rounded-md border border-[#DBE2EF] bg-white px-2.5 py-1 text-xs"
+                className="flex-1 rounded-md border border-[#E2E8F0] bg-white px-2.5 py-1 text-xs"
               />
               <Button type="button" size="sm" variant="outline" onClick={handleSearchCatalog}>
                 <Search className="h-3.5 w-3.5" />
@@ -1177,7 +1592,7 @@ export function LiveCallDeskPage() {
                 {catalogHits.map((hit) => (
                   <div
                     key={hit.id}
-                    className="flex items-center justify-between rounded bg-white px-2 py-1 border border-[#DBE2EF]"
+                    className="flex items-center justify-between rounded bg-white px-2 py-1 border border-[#E2E8F0]"
                   >
                     <span>
                       <strong>{hit.medicine_name}</strong> {hit.strength || ''}{' '}
@@ -1201,7 +1616,7 @@ export function LiveCallDeskPage() {
                           },
                         ]);
                       }}
-                      className="font-semibold text-[#3F72AF] hover:underline cursor-pointer"
+                      className="font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
                     >
                       + Use
                     </button>
@@ -1212,149 +1627,374 @@ export function LiveCallDeskPage() {
           </div>
 
           {/* Medicine Items List */}
-          <div className="mt-3 space-y-2.5 overflow-y-auto max-h-[320px] pr-0.5">
-            {items.map((item, idx) => (
-              <div key={idx} className="rounded-lg border border-[#DBE2EF] bg-white p-2.5 text-xs space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-semibold text-[#112D4E]">Item #{idx + 1}</span>
-                    {item.verification_status === 'employee_confirmed' && (
-                      <Badge tone="green">Employee Confirmed</Badge>
-                    )}
-                    {item.verification_status === 'ai_suggested' && (
-                      <Badge tone="amber">AI Suggested — Unconfirmed</Badge>
-                    )}
-                    {item.verification_status === 'missing_info' && (
-                      <Badge tone="red">Missing Info</Badge>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1">
-                    {item.verification_status !== 'employee_confirmed' && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setItems((prev) =>
-                            prev.map((x, i) => (i === idx ? { ...x, verification_status: 'employee_confirmed' } : x)),
-                          )
-                        }
-                        className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-emerald-700 cursor-pointer"
-                      >
-                        <Check className="h-3 w-3" /> Confirm
-                      </button>
-                    )}
-                    {items.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
-                        aria-label="Remove item"
-                        className="rounded p-1 text-rose-600 hover:bg-rose-50 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
+          <div className="mt-3 space-y-2.5 overflow-y-auto max-h-[380px] pr-0.5">
+            {items.map((item, idx) => {
+              const priced = computeItemPricingUi(item);
+              const isEmpty = !item.medicine_name.trim() && !item.catalog_item_id;
+              const isConfirmed = !isEmpty && item.verification_status === 'employee_confirmed';
+              const needsQuantOrMatchConfirm =
+                priced.priceStatus === 'quantity_confirmation_required' ||
+                priced.priceStatus === 'unit_confirmation_required' ||
+                priced.priceStatus === 'confirmation_required' ||
+                item.verification_status === 'missing_info';
 
-                <input
-                  type="text"
-                  placeholder="Medicine Name *"
-                  value={item.medicine_name}
-                  onChange={(e) =>
-                    setItems((prev) => prev.map((x, i) => (i === idx ? { ...x, medicine_name: e.target.value } : x)))
-                  }
-                  className={inputClass}
-                />
-                <div className="grid grid-cols-3 gap-1.5">
+              return (
+                <div
+                  key={idx}
+                  data-testid={`medicine-card-${idx}`}
+                  className="rounded-lg border border-[#E2E8F0] bg-white p-2.5 text-xs space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="font-semibold text-[#172B4D]">Item #{idx + 1}</span>
+                      {isEmpty ? (
+                        <Badge tone="neutral">Confirmation Required</Badge>
+                      ) : isConfirmed ? (
+                        <Badge tone="green">Employee Confirmed</Badge>
+                      ) : needsQuantOrMatchConfirm ? (
+                        <Badge tone="amber">Confirmation Required</Badge>
+                      ) : (
+                        <Badge tone="purple">AI Suggested</Badge>
+                      )}
+                      {item.catalog_item_id ? (
+                        <Badge tone="teal">Catalogue Matched</Badge>
+                      ) : item.candidate_matches && item.candidate_matches.length > 1 ? (
+                        <Badge tone="amber">Select Strength</Badge>
+                      ) : item.medicine_name.trim() ? (
+                        <Badge tone="red">Catalogue Match Not Found</Badge>
+                      ) : null}
+                      {item.catalog_item_id && priced.priceStatus === 'price_unavailable' && (
+                        <Badge tone="amber">Price Unavailable</Badge>
+                      )}
+                      {typeof item.confidence === 'number' && (
+                        <Badge tone="neutral">{Math.round(item.confidence * 100)}% conf.</Badge>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {!isConfirmed && (
+                        <button
+                          type="button"
+                          disabled={isEmpty}
+                          onClick={() =>
+                            setItems((prev) =>
+                              prev.map((x, i) =>
+                                i === idx
+                                  ? { ...x, verification_status: 'employee_confirmed', is_manually_edited: true }
+                                  : x,
+                              ),
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded bg-[#16A34A] px-2 py-0.5 text-[11px] font-medium text-white hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          <Check className="h-3 w-3" /> Confirm
+                        </button>
+                      )}
+                      {items.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
+                          aria-label="Remove Medicine"
+                          className="rounded p-1 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Ambiguous multiple catalogue strength selector */}
+                  {item.candidate_matches && item.candidate_matches.length > 1 && !item.catalog_item_id && (
+                    <div className="rounded border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-950">
+                      <div className="font-semibold">Multiple catalogue matches found — select exact option:</div>
+                      <select
+                        aria-label={`Select catalogue match for item ${idx + 1}`}
+                        value=""
+                        onChange={(e) => {
+                          const picked = item.candidate_matches?.find((c) => c.id === Number(e.target.value));
+                          if (picked) {
+                            setItems((prev) =>
+                              prev.map((x, i) =>
+                                i === idx
+                                  ? { ...applyCatalogEntryToItem(x, picked), is_manually_edited: true }
+                                  : x,
+                              ),
+                            );
+                          }
+                        }}
+                        className="mt-1 w-full rounded border border-amber-300 bg-white px-2 py-1 text-xs"
+                      >
+                        <option value="">Choose strength / pack...</option>
+                        {item.candidate_matches.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.generic_name} {c.strength || ''} ({c.dosage_form}) —{' '}
+                            {c.price_per_pack ? `₹${c.price_per_pack}/${c.pack_unit}` : 'Price Unavailable'}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
                   <input
                     type="text"
-                    placeholder="Strength (650mg)"
-                    value={item.strength || ''}
-                    onChange={(e) =>
-                      setItems((prev) => prev.map((x, i) => (i === idx ? { ...x, strength: e.target.value } : x)))
-                    }
-                    className={inputClass}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Form (Tablet)"
-                    value={item.dosage_form || ''}
-                    onChange={(e) =>
-                      setItems((prev) => prev.map((x, i) => (i === idx ? { ...x, dosage_form: e.target.value } : x)))
-                    }
-                    className={inputClass}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Qty (2 strips)"
-                    value={item.quantity || ''}
-                    onChange={(e) =>
-                      setItems((prev) => prev.map((x, i) => (i === idx ? { ...x, quantity: e.target.value } : x)))
-                    }
-                    className={inputClass}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <select
-                    value={item.availability_status}
-                    onChange={(e) =>
-                      setItems((prev) =>
-                        prev.map((x, i) => (i === idx ? { ...x, availability_status: e.target.value as any } : x)),
-                      )
-                    }
-                    className={inputClass}
-                  >
-                    <option value="unknown">Stock: Unknown</option>
-                    <option value="available">Available</option>
-                    <option value="out_of_stock">Out of Stock</option>
-                    <option value="order_required">Order Required</option>
-                    <option value="partial">Partial Stock</option>
-                  </select>
-                  <input
-                    type="text"
-                    placeholder="Quoted Price (optional)"
-                    value={item.quoted_price || ''}
-                    onChange={(e) =>
+                    placeholder="Medicine Name *"
+                    value={item.medicine_name}
+                    onChange={(e) => {
+                      const val = e.target.value;
                       setItems((prev) =>
                         prev.map((x, i) =>
-                          i === idx ? { ...x, quoted_price: e.target.value, price_inquiry: Boolean(e.target.value) } : x,
+                          i === idx
+                            ? {
+                                ...x,
+                                medicine_name: val,
+                                catalog_item_id: null,
+                                unit_price: null,
+                                line_total: null,
+                                catalog_match_status: 'not_found',
+                                is_manually_edited: true,
+                              }
+                            : x,
                         ),
-                      )
-                    }
+                      );
+                    }}
                     className={inputClass}
                   />
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                    <input
+                      type="text"
+                      placeholder="Strength (500 mg)"
+                      value={item.strength || ''}
+                      onChange={(e) =>
+                        setItems((prev) =>
+                          prev.map((x, i) =>
+                            i === idx ? { ...x, strength: e.target.value, is_manually_edited: true } : x,
+                          ),
+                        )
+                      }
+                      className={inputClass}
+                    />
+                    <input
+                      type="text"
+                      placeholder="Form (tablet)"
+                      value={item.dosage_form || ''}
+                      onChange={(e) =>
+                        setItems((prev) =>
+                          prev.map((x, i) =>
+                            i === idx ? { ...x, dosage_form: e.target.value, is_manually_edited: true } : x,
+                          ),
+                        )
+                      }
+                      className={inputClass}
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      aria-label={`Quantity for item ${idx + 1}`}
+                      placeholder="Qty *"
+                      value={item.quantity_value || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setItems((prev) =>
+                          prev.map((x, i) => {
+                            if (i !== idx) return x;
+                            const next: MedicineRequestItem = {
+                              ...x,
+                              quantity_value: val,
+                              quantity: val && x.quantity_unit ? `${val} ${x.quantity_unit}` : val,
+                              is_manually_edited: true,
+                            };
+                            const nextPriced = computeItemPricingUi(next);
+                            return {
+                              ...next,
+                              line_total: nextPriced.lineTotalFormatted,
+                              price_status: nextPriced.priceStatus,
+                            };
+                          }),
+                        );
+                      }}
+                      className={inputClass}
+                    />
+                    <select
+                      aria-label={`Unit for item ${idx + 1}`}
+                      value={canonicalizeUnitUi(item.quantity_unit) || ''}
+                      onChange={(e) => {
+                        const unit = e.target.value;
+                        setItems((prev) =>
+                          prev.map((x, i) => {
+                            if (i !== idx) return x;
+                            const next: MedicineRequestItem = {
+                              ...x,
+                              quantity_unit: unit,
+                              quantity: x.quantity_value && unit ? `${x.quantity_value} ${unit}` : x.quantity_value || '',
+                              is_manually_edited: true,
+                            };
+                            const nextPriced = computeItemPricingUi(next);
+                            return {
+                              ...next,
+                              line_total: nextPriced.lineTotalFormatted,
+                              price_status: nextPriced.priceStatus,
+                            };
+                          }),
+                        );
+                      }}
+                      className={inputClass}
+                    >
+                      <option value="">Unit...</option>
+                      {PACK_UNIT_OPTIONS.map((u) => (
+                        <option key={u} value={u}>
+                          {u}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Quantity / Unit / Price Warnings */}
+                  {priced.priceStatus === 'quantity_confirmation_required' && (
+                    <div className="text-[11px] font-medium text-[#DC2626]">
+                      Quantity confirmation required before pricing.
+                    </div>
+                  )}
+                  {priced.priceStatus === 'unit_confirmation_required' && (
+                    <div className="text-[11px] font-medium text-[#B45309]">
+                      Requested unit ({canonicalizeUnitUi(item.quantity_unit) || 'unspecified'}) differs from catalogue pack
+                      unit ({item.pack_unit || 'Pack'}). Confirm pack quantity — not auto-converted.
+                    </div>
+                  )}
+
+                  {/* Pricing & Stock Row */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#E2E8F0] bg-[#F4F7FB] px-2.5 py-1.5">
+                    <div className="space-y-0.5 text-[11px]">
+                      <div className="text-slate-600">
+                        Pack Price:{' '}
+                        <strong className="text-[#172B4D]">
+                          {item.unit_price ? `₹${item.unit_price} / ${item.pack_unit || 'Pack'}` : 'Price Unavailable'}
+                        </strong>
+                        {item.pack_size ? (
+                          <span className="ml-1 text-slate-500">({item.pack_size} per {item.pack_unit})</span>
+                        ) : null}
+                      </div>
+                      {item.is_test_seed && (
+                        <div className="text-[10px] text-slate-500">Fictional development test price</div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {canEditCatalogPrices && item.catalog_item_id && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingPriceItemIdx(editingPriceItemIdx === idx ? null : idx);
+                            setEditingPriceDraft(item.unit_price || '');
+                          }}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1D4ED8] hover:underline cursor-pointer"
+                        >
+                          <Pencil className="h-3 w-3" /> Edit Price
+                        </button>
+                      )}
+                      <div className="text-right">
+                        <div className="text-[10px] uppercase text-slate-500">Line Total</div>
+                        <div className="text-xs font-bold text-[#172B4D]" data-testid={`line-total-${idx}`}>
+                          {priced.lineTotalFormatted ? `₹${priced.lineTotalFormatted}` : '—'}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {canEditCatalogPrices && editingPriceItemIdx === idx && item.catalog_item_id && (
+                    <div className="flex items-center gap-1.5 rounded border border-[#3B82F6]/40 bg-[#E2E8F0]/30 p-2">
+                      <input
+                        type="text"
+                        value={editingPriceDraft}
+                        onChange={(e) => setEditingPriceDraft(e.target.value)}
+                        placeholder="New pack price ₹ (blank to clear)"
+                        className="flex-1 rounded border border-[#E2E8F0] bg-white px-2 py-1 text-xs"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={savingCatalogPrice}
+                        onClick={() => void handleSaveCatalogPrice(idx, item.catalog_item_id!)}
+                      >
+                        Save Price
+                      </Button>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <select
+                      value={item.availability_status}
+                      onChange={(e) =>
+                        setItems((prev) =>
+                          prev.map((x, i) => (i === idx ? { ...x, availability_status: e.target.value as any } : x)),
+                        )
+                      }
+                      className={inputClass}
+                    >
+                      <option value="unknown">Stock: Unknown</option>
+                      <option value="available">Available</option>
+                      <option value="out_of_stock">Out of Stock</option>
+                      <option value="order_required">Order Required</option>
+                      <option value="partial">Partial Stock</option>
+                    </select>
+                    <input
+                      type="text"
+                      placeholder="Quoted Price / Notes"
+                      value={item.quoted_price || ''}
+                      onChange={(e) =>
+                        setItems((prev) =>
+                          prev.map((x, i) =>
+                            i === idx
+                              ? { ...x, quoted_price: e.target.value, price_inquiry: Boolean(e.target.value) }
+                              : x,
+                          ),
+                        )
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Order Grand Total Summary */}
+          {(() => {
+            const totals = recalculateOrderTotalsUi(items);
+            return (
+              <div
+                data-testid="order-grand-total-box"
+                className="mt-3 rounded-lg border border-[#3B82F6]/40 bg-[#E2E8F0]/40 px-3 py-2.5 text-xs"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-bold text-[#172B4D]">Estimated Order Grand Total</div>
+                    <div className="text-[11px] text-slate-600">
+                      {totals.resolvedCount} priced item(s) •{' '}
+                      {totals.unresolvedCount > 0
+                        ? `${totals.unresolvedCount} awaiting quantity/unit/catalogue price`
+                        : 'No GST/discounts added'}
+                    </div>
+                  </div>
+                  <div className="text-base font-bold text-[#172B4D]" data-testid="order-grand-total">
+                    ₹{totals.grandTotalFormatted}
+                  </div>
                 </div>
               </div>
-            ))}
-          </div>
+            );
+          })()}
 
           <Button
             type="button"
             variant="ghost"
             size="sm"
             className="mt-2 self-start"
-            onClick={() =>
-              setItems((prev) => [
-                ...prev,
-                {
-                  medicine_name: '',
-                  strength: '',
-                  dosage_form: '',
-                  quantity: '',
-                  availability_status: 'unknown',
-                  price_inquiry: false,
-                  quoted_price: '',
-                  verification_status: 'employee_confirmed',
-                  notes: '',
-                },
-              ])
-            }
+            onClick={() => setItems((prev) => [...prev, createEmptyMedicineItem()])}
           >
             <Plus className="h-3.5 w-3.5" />
             Add Another Medicine
           </Button>
 
           {/* Priority, Notes & Follow-up Scheduling */}
-          <div className="mt-3 space-y-2 border-t border-[#DBE2EF] pt-3 text-xs">
+          <div className="mt-3 space-y-2 border-t border-[#E2E8F0] pt-3 text-xs">
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="mb-1 block font-semibold">Priority</label>
@@ -1380,7 +2020,7 @@ export function LiveCallDeskPage() {
               </div>
             </div>
 
-            <label className="flex items-center gap-2 text-xs text-[#112D4E]">
+            <label className="flex items-center gap-2 text-xs text-[#172B4D]">
               <input
                 type="checkbox"
                 checked={createFollowup}

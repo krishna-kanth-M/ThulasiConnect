@@ -344,3 +344,67 @@ def test_translate_endpoint_rbac_ownership_stale_conflict_and_persistence() -> N
     finally:
         if created_call_id is not None:
             _cleanup_call(created_call_id)
+
+
+def test_faster_whisper_language_normalization_and_tanglish_heuristic_extractor() -> None:
+    from app.services.ai_extraction_service import _heuristic_extract
+    from app.services.transcription.faster_whisper_provider import _normalize_whisper_language
+
+    assert _normalize_whisper_language("ta-IN") == "ta"
+    assert _normalize_whisper_language("en-IN") == "en"
+    assert _normalize_whisper_language("te-IN") == "te"
+    assert _normalize_whisper_language("auto") is None
+    assert _normalize_whisper_language("ta-en") is None
+
+    ext = _heuristic_extract("Enakku Dolo 650 2 strips venum, Pan D 5 capsules irukka? Price evlo?")
+    meds = {m["medicine_name"].lower(): m for m in ext["medicines"]}
+    assert "dolo" in meds
+    assert meds["dolo"]["strength"] == "650"
+    assert meds["dolo"]["quantity"] == "2 strips"
+    assert meds["dolo"]["dosage_form"] is None, "Must not bleed Pan D's dosage form onto Dolo"
+    assert "pan d" in meds
+    assert meds["pan d"]["quantity"] == "5 capsules"
+    assert meds["pan d"]["dosage_form"] == "capsule"
+    assert ext["availability_questions"]
+    assert ext["pricing_questions"]
+
+    # Boundary isolation across "and" and ";" clauses
+    ext2 = _heuristic_extract(
+        "Paracetamol 500mg tablet and Azithromycin 250mg 3 capsules; Cetirizine 10mg 1 strip"
+    )
+    meds2 = {m["medicine_name"].lower(): m for m in ext2["medicines"]}
+    assert meds2["paracetamol"]["dosage_form"] == "tablet"
+    assert meds2["paracetamol"]["quantity"] is None
+    assert meds2["azithromycin"]["dosage_form"] == "capsule"
+    assert meds2["azithromycin"]["quantity"] == "3 capsules"
+    assert meds2["cetirizine"]["dosage_form"] is None
+    assert meds2["cetirizine"]["quantity"] == "1 strip"
+
+
+def test_provider_default_resolution_and_system_health_optional_ollama() -> None:
+    from app.core.config import Settings
+
+    # Unconfigured Sarvam key resolves safely to faster_whisper without breaking startup
+    unconfigured = Settings(_env_file=None, sarvam_api_key="")
+    assert unconfigured.transcription_provider == "faster_whisper"
+    assert unconfigured.transcription_fallback_enabled is True
+
+    # Configured Sarvam key prefers sarvam automatically
+    configured = Settings(_env_file=None, sarvam_api_key="sk_valid_unit_test_key_9876543210")
+    assert configured.transcription_provider == "sarvam"
+    assert configured.transcription_fallback_enabled is True
+
+    with TestClient(app) as client:
+        owner_tok = _login(client, "owner@thulasipharmacy.local")
+        with patch("httpx.Client.get", side_effect=OSError("Connection refused")):
+            resp = client.get("/api/admin/system-health", headers={"Authorization": f"Bearer {owner_tok}"})
+        assert resp.status_code == 200
+        comps = {c["key"]: c for c in resp.json()["components"]}
+        assert comps["ai_model"]["status"] == "CONNECTED AND VERIFIED"
+        assert "Deterministic Extractor Active" in comps["ai_model"]["name"]
+        assert comps["ollama"]["status"] == "NOT CONFIGURED"
+        assert comps["ollama"]["last_error"] is None
+        stt_details = comps["speech_to_text"]["details"]
+        assert "sarvam_stt_ready" in stt_details
+        assert "faster_whisper_fallback_ready" in stt_details
+        assert stt_details["translation_model"] == "mayura:v1"

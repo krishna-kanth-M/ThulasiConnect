@@ -136,16 +136,16 @@ export function ReportsPage() {
         />
       ) : (
         <Card className="overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[#DBE2EF] px-5 py-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#112D4E]">
-              <BarChart3 className="h-4 w-4 text-[#3F72AF]" />
+          <div className="flex items-center justify-between border-b border-[#E2E8F0] px-5 py-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#172B4D]">
+              <BarChart3 className="h-4 w-4 text-[#1D4ED8]" />
               <span>{REPORT_TYPES.find((r) => r.id === reportType)?.label}</span>
             </div>
             <Badge tone="blue">{data.row_count} rows</Badge>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F9F7F7] uppercase text-[#112D4E]/65">
+              <thead className="bg-[#F4F7FB] uppercase text-[#172B4D]/65">
                 <tr>
                   {data.columns.map((col) => (
                     <th key={col} className="px-3.5 py-2.5 whitespace-nowrap">
@@ -154,11 +154,11 @@ export function ReportsPage() {
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#DBE2EF]">
+              <tbody className="divide-y divide-[#E2E8F0]">
                 {data.rows.map((row, rIdx) => (
-                  <tr key={rIdx} className="hover:bg-[#F9F7F7]/70">
+                  <tr key={rIdx} className="hover:bg-[#F4F7FB]/70">
                     {data.columns.map((col) => (
-                      <td key={col} className="px-3.5 py-2.5 whitespace-nowrap text-[#112D4E]/85">
+                      <td key={col} className="px-3.5 py-2.5 whitespace-nowrap text-[#172B4D]/85">
                         {row[col] === null || row[col] === undefined || row[col] === '' ? '—' : String(row[col])}
                       </td>
                     ))}

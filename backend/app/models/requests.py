@@ -1,9 +1,10 @@
 """Medicine & customer request tracking models with full status history."""
 
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -68,6 +69,7 @@ class MedicineRequest(Base):
     cancellation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     required_followup_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    order_total: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
@@ -92,6 +94,36 @@ class MedicineRequest(Base):
     follow_ups: Mapped[list["FollowUp"]] = relationship("FollowUp", back_populates="request")
 
 
+class MedicineCatalogItem(Base):
+    """Database-backed pharmacy medicine catalogue with Decimal pack pricing."""
+
+    __tablename__ = "medicine_catalog"
+    __table_args__ = (
+        Index("ix_med_catalog_generic_active", "generic_name", "is_active"),
+        Index("ix_med_catalog_brand_active", "brand_name", "is_active"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    generic_name: Mapped[str] = mapped_column(String(180), nullable=False, index=True)
+    brand_name: Mapped[str | None] = mapped_column(String(180), nullable=True, index=True)
+    strength: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    dosage_form: Mapped[str] = mapped_column(String(80), nullable=False)
+    pack_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pack_unit: Mapped[str] = mapped_column(String(32), nullable=False)
+    price_per_pack: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    # unknown | available | out_of_stock | order_required | partial
+    stock_status: Mapped[str] = mapped_column(String(32), default="unknown", nullable=False)
+    requires_prescription: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+    is_test_seed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    normalized_key: Mapped[str] = mapped_column(String(320), unique=True, nullable=False, index=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
 class MedicineRequestItem(Base):
     __tablename__ = "medicine_request_items"
 
@@ -99,20 +131,28 @@ class MedicineRequestItem(Base):
     request_id: Mapped[int] = mapped_column(
         ForeignKey("medicine_requests.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    catalog_item_id: Mapped[int | None] = mapped_column(
+        ForeignKey("medicine_catalog.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     medicine_name: Mapped[str] = mapped_column(String(180), nullable=False)
     strength: Mapped[str | None] = mapped_column(String(80), nullable=True)
     dosage_form: Mapped[str | None] = mapped_column(String(80), nullable=True)
     quantity: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    quantity_value: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    quantity_unit: Mapped[str | None] = mapped_column(String(32), nullable=True)
     # unknown | available | out_of_stock | order_required | partial
     availability_status: Mapped[str] = mapped_column(String(32), default="unknown", nullable=False)
     price_inquiry: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     quoted_price: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    unit_price: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    line_total: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     # employee_confirmed | ai_suggested | missing_info
     verification_status: Mapped[str] = mapped_column(String(32), default="employee_confirmed", nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     request: Mapped["MedicineRequest"] = relationship("MedicineRequest", back_populates="items")
+    catalog_item: Mapped["MedicineCatalogItem | None"] = relationship("MedicineCatalogItem")
 
 
 class RequestStatusHistory(Base):

@@ -344,6 +344,7 @@ class SarvamRealtimeSession:
         self._ready_event = asyncio.Event()
         self._session_end_event = asyncio.Event()
         self._fatal_startup_error: TranscriptionProviderError | None = None
+        self.last_error: TranscriptionProviderError | None = None
         self._closing = False
         self._closed = False
         self._request_id: str | None = None
@@ -585,7 +586,18 @@ class SarvamRealtimeSession:
                 self._api_key,
             )
             status_code = payload.get("status_code")
-            is_fatal = bool(payload.get("is_fatal", False)) or status_code in (400, 401, 403, 422)
+            is_rate_limit = status_code == 429 or "rate_limit" in code.lower() or "429" in msg
+            if is_rate_limit and code == "SARVAM_STREAM_ERROR":
+                code = "SARVAM_RATE_LIMIT"
+            code_lower = code.lower()
+            is_fatal = (
+                bool(payload.get("is_fatal", False))
+                or status_code in (400, 401, 403, 422)
+                or any(
+                    token in code_lower
+                    for token in ("auth", "subscription_key", "api_key", "unauthorized", "forbidden")
+                )
+            )
             raise TranscriptionProviderError(
                 provider="sarvam",
                 code=code,
@@ -649,10 +661,17 @@ class SarvamRealtimeSession:
                     raise exc
 
             if receiver_task in done and sender_task in pending:
-                # Upstream closed cleanly (e.g., session.end)
+                # Cancel sender task cleanly, then treat unexpected EOF (without session.end) as recoverable
                 sender_task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await sender_task
+                if not self._closing and not self._session_end_event.is_set():
+                    raise TranscriptionProviderError(
+                        provider="sarvam",
+                        code="SARVAM_UNEXPECTED_CLOSE",
+                        message="Sarvam Realtime connection closed unexpectedly.",
+                        recoverable=True,
+                    )
             elif sender_task in done and receiver_task in pending:
                 # Graceful "end" sent -> await bounded trailing finals / session.end
                 try:
@@ -702,12 +721,19 @@ class SarvamRealtimeSession:
                     self._ready_event.set()
                     return
                 if not exc.recoverable or self._closing or attempt >= self._max_reconnect_attempts:
+                    final_err = TranscriptionProviderError(
+                        provider="sarvam",
+                        code=exc.code,
+                        message=safe_msg,
+                        recoverable=False,
+                    )
+                    self.last_error = final_err
                     await self._emit_safe(
                         {
                             "type": "error",
-                            "code": exc.code,
+                            "code": final_err.code,
                             "provider": "sarvam",
-                            "message": safe_msg,
+                            "message": final_err.message,
                         }
                     )
                     await self._emit_safe({"type": "status", "state": "error"})
@@ -724,6 +750,7 @@ class SarvamRealtimeSession:
                         message="Sarvam AI authentication failed. Verify backend SARVAM_API_KEY.",
                         recoverable=False,
                     )
+                    self.last_error = auth_err
                     if not self._ready_event.is_set():
                         self._fatal_startup_error = auth_err
                         self._ready_event.set()
@@ -741,20 +768,27 @@ class SarvamRealtimeSession:
                     return
 
                 if self._closing or attempt >= self._max_reconnect_attempts:
-                    err_msg = f"Sarvam Realtime connection failed: {safe_msg}"
+                    err_code = "SARVAM_RATE_LIMIT" if raw_status == 429 else "SARVAM_UNAVAILABLE"
+                    err_msg = (
+                        "Sarvam AI rate limit reached."
+                        if raw_status == 429
+                        else f"Sarvam Realtime connection failed: {safe_msg}"
+                    )
+                    unavail_err = TranscriptionProviderError(
+                        provider="sarvam",
+                        code=err_code,
+                        message=err_msg,
+                        recoverable=False,
+                    )
+                    self.last_error = unavail_err
                     if not self._ready_event.is_set():
-                        self._fatal_startup_error = TranscriptionProviderError(
-                            provider="sarvam",
-                            code="SARVAM_UNAVAILABLE",
-                            message=err_msg,
-                            recoverable=False,
-                        )
+                        self._fatal_startup_error = unavail_err
                         self._ready_event.set()
                         return
                     await self._emit_safe(
                         {
                             "type": "error",
-                            "code": "SARVAM_UNAVAILABLE",
+                            "code": err_code,
                             "provider": "sarvam",
                             "message": err_msg,
                         }

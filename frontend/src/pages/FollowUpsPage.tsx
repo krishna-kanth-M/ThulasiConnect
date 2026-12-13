@@ -300,15 +300,15 @@ export function FollowUpsPage() {
       />
 
       {/* 5-Tab Operational Switcher */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#E4E9F0] pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#E2E8F0] pb-3">
         <button
           type="button"
           onClick={() => setActiveTab('due_today')}
           className={clsx(
             'flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer',
             activeTab === 'due_today'
-              ? 'bg-[#2F6BBA] text-white shadow-xs'
-              : 'bg-white text-[#172B4D] border border-[#E4E9F0] hover:bg-[#F6F8FB]',
+              ? 'bg-[#1D4ED8] text-white shadow-xs'
+              : 'bg-white text-[#172B4D] border border-[#E2E8F0] hover:bg-[#F4F7FB]',
           )}
         >
           <Clock className="h-4 w-4" />
@@ -316,7 +316,7 @@ export function FollowUpsPage() {
           <span
             className={clsx(
               'rounded-full px-2 py-0.5 text-[10px] font-bold',
-              activeTab === 'due_today' ? 'bg-white/20 text-white' : 'bg-[#EAF1F8] text-[#2F6BBA]',
+              activeTab === 'due_today' ? 'bg-white/20 text-white' : 'bg-[#EFF6FF] text-[#1D4ED8]',
             )}
           >
             {tabCounts.due_today}
@@ -329,8 +329,8 @@ export function FollowUpsPage() {
           className={clsx(
             'flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer',
             activeTab === 'upcoming'
-              ? 'bg-[#2F6BBA] text-white shadow-xs'
-              : 'bg-white text-[#172B4D] border border-[#E4E9F0] hover:bg-[#F6F8FB]',
+              ? 'bg-[#1D4ED8] text-white shadow-xs'
+              : 'bg-white text-[#172B4D] border border-[#E2E8F0] hover:bg-[#F4F7FB]',
           )}
         >
           <Calendar className="h-4 w-4" />
@@ -338,7 +338,7 @@ export function FollowUpsPage() {
           <span
             className={clsx(
               'rounded-full px-2 py-0.5 text-[10px] font-bold',
-              activeTab === 'upcoming' ? 'bg-white/20 text-white' : 'bg-[#EAF1F8] text-[#2F6BBA]',
+              activeTab === 'upcoming' ? 'bg-white/20 text-white' : 'bg-[#EFF6FF] text-[#1D4ED8]',
             )}
           >
             {tabCounts.upcoming}
@@ -351,8 +351,8 @@ export function FollowUpsPage() {
           className={clsx(
             'flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer',
             activeTab === 'overdue'
-              ? 'bg-[#C74646] text-white shadow-xs'
-              : 'bg-white text-[#C74646] border border-[#E4E9F0] hover:bg-rose-50',
+              ? 'bg-[#DC2626] text-white shadow-xs'
+              : 'bg-white text-[#DC2626] border border-[#E2E8F0] hover:bg-rose-50',
           )}
         >
           <AlertTriangle className="h-4 w-4" />
@@ -360,7 +360,7 @@ export function FollowUpsPage() {
           <span
             className={clsx(
               'rounded-full px-2 py-0.5 text-[10px] font-bold',
-              activeTab === 'overdue' ? 'bg-white/20 text-white' : 'bg-rose-100 text-[#C74646]',
+              activeTab === 'overdue' ? 'bg-white/20 text-white' : 'bg-rose-100 text-[#DC2626]',
             )}
           >
             {tabCounts.overdue}
@@ -374,8 +374,8 @@ export function FollowUpsPage() {
             className={clsx(
               'flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer',
               activeTab === 'escalated'
-                ? 'bg-[#C58A20] text-white shadow-xs'
-                : 'bg-white text-[#C58A20] border border-[#E4E9F0] hover:bg-amber-50',
+                  ? 'bg-red-900 text-white shadow-xs'
+                  : 'bg-white text-red-900 border border-red-200 hover:bg-red-50',
             )}
           >
             <ShieldAlert className="h-4 w-4" />
@@ -383,7 +383,7 @@ export function FollowUpsPage() {
             <span
               className={clsx(
                 'rounded-full px-2 py-0.5 text-[10px] font-bold',
-                activeTab === 'escalated' ? 'bg-white/20 text-white' : 'bg-amber-100 text-[#C58A20]',
+                activeTab === 'escalated' ? 'bg-white/20 text-white' : 'bg-red-100 text-red-900',
               )}
             >
               {tabCounts.escalated}
@@ -397,8 +397,8 @@ export function FollowUpsPage() {
           className={clsx(
             'flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer',
             activeTab === 'completed'
-              ? 'bg-[#16845B] text-white shadow-xs'
-              : 'bg-white text-[#172B4D] border border-[#E4E9F0] hover:bg-[#F6F8FB]',
+              ? 'bg-[#16A34A] text-white shadow-xs'
+              : 'bg-white text-[#172B4D] border border-[#E2E8F0] hover:bg-[#F4F7FB]',
           )}
         >
           <CheckCircle2 className="h-4 w-4" />
@@ -406,7 +406,7 @@ export function FollowUpsPage() {
           <span
             className={clsx(
               'rounded-full px-2 py-0.5 text-[10px] font-bold',
-              activeTab === 'completed' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-[#16845B]',
+              activeTab === 'completed' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-[#16A34A]',
             )}
           >
             {tabCounts.completed}
@@ -421,9 +421,9 @@ export function FollowUpsPage() {
       ) : activeTab === 'escalated' ? (
         /* ESCALATED TAB: Supervisory Escalation Queue */
         <Card className="overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[#E4E9F0] px-5 py-3.5 bg-amber-50/40">
+          <div className="flex items-center justify-between border-b border-red-100 bg-red-50/60 px-5 py-3.5">
             <div className="flex items-center gap-2">
-              <ShieldAlert className="h-4 w-4 text-[#C58A20]" />
+              <ShieldAlert className="h-4 w-4 text-red-900" />
               <h2 className="text-sm font-bold text-[#172B4D]">Active Supervisory Escalations</h2>
             </div>
             <Badge tone="amber">
@@ -441,7 +441,7 @@ export function FollowUpsPage() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-[#F6F8FB] text-xs uppercase text-[#667085]">
+                <thead className="bg-[#F4F7FB] text-xs uppercase text-[#64748B]">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Level & Role</th>
                     <th className="px-4 py-3 font-semibold">Branch</th>
@@ -451,9 +451,9 @@ export function FollowUpsPage() {
                     {canManageEscalations && <th className="px-4 py-3 text-right font-semibold">Action</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E4E9F0]">
+                <tbody className="divide-y divide-[#E2E8F0]">
                   {escalations.map((e) => (
-                    <tr key={e.id} className="hover:bg-[#F6F8FB]/60 transition-colors">
+                    <tr key={e.id} className="hover:bg-[#F4F7FB]/60 transition-colors">
                       <td className="px-4 py-3">
                         <Badge tone={e.escalation_level >= 2 ? 'red' : 'amber'}>
                           Level {e.escalation_level} ({e.target_role.replace('_', ' ')})
@@ -463,16 +463,16 @@ export function FollowUpsPage() {
                       <td className="px-4 py-3 text-xs text-[#172B4D] max-w-md">
                         <div>{e.reason}</div>
                         {e.resolution_notes && (
-                          <div className="mt-1 text-[11px] text-[#16845B] font-medium">
+                          <div className="mt-1 text-[11px] text-[#16A34A] font-medium">
                             Resolution: {e.resolution_notes}
                           </div>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-xs text-[#667085]">
+                      <td className="px-4 py-3 text-xs text-[#64748B]">
                         {e.target_user_name || e.target_role}
                       </td>
                       <td className="px-4 py-3">
-                        <Badge tone={e.status === 'resolved' ? 'green' : e.status === 'acknowledged' ? 'blue' : 'red'}>
+                        <Badge tone={e.status === 'resolved' ? 'green' : e.status === 'acknowledged' ? 'teal' : 'red'}>
                           {e.status}
                         </Badge>
                       </td>
@@ -522,7 +522,7 @@ export function FollowUpsPage() {
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#F6F8FB] text-xs uppercase text-[#667085]">
+              <thead className="bg-[#F4F7FB] text-xs uppercase text-[#64748B]">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Callback Task</th>
                   <th className="px-4 py-3 font-semibold">Customer / Linked Ref</th>
@@ -532,32 +532,32 @@ export function FollowUpsPage() {
                   {canUpdateFollowups && <th className="px-4 py-3 text-right font-semibold">Actions</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E4E9F0]">
+              <tbody className="divide-y divide-[#E2E8F0]">
                 {displayedFollowUps.map((f) => {
                   const isOverdue = new Date(f.due_at) < new Date();
                   return (
-                    <tr key={f.id} className="hover:bg-[#F6F8FB]/60 transition-colors">
+                    <tr key={f.id} className="hover:bg-[#F4F7FB]/60 transition-colors">
                       <td className="px-4 py-3">
                         <div className="font-semibold text-[#172B4D]">{f.title}</div>
-                        {f.notes && <div className="text-xs text-[#667085] mt-0.5">{f.notes}</div>}
+                        {f.notes && <div className="text-xs text-[#64748B] mt-0.5">{f.notes}</div>}
                         {f.completion_notes && (
-                          <div className="text-xs text-[#16845B] mt-0.5 font-medium">
+                          <div className="text-xs text-[#16A34A] mt-0.5 font-medium">
                             Note: {f.completion_notes}
                           </div>
                         )}
                       </td>
                       <td className="px-4 py-3 text-xs">
                         <div className="font-medium text-[#172B4D]">{f.customer_name || '—'}</div>
-                        <div className="text-[#667085]">
+                        <div className="text-[#64748B]">
                           {f.request_reference || f.call_reference || f.customer_phone || ''}
                         </div>
                       </td>
                       <td className="px-4 py-3 text-xs">
                         <div className="font-medium text-[#172B4D]">{f.branch_name}</div>
-                        <div className="text-[#667085]">{f.assigned_employee_name}</div>
+                        <div className="text-[#64748B]">{f.assigned_employee_name}</div>
                       </td>
                       <td className="px-4 py-3 text-xs font-mono">
-                        <span className={isOverdue && f.status !== 'completed' ? 'font-bold text-[#C74646]' : 'text-[#172B4D]'}>
+                        <span className={isOverdue && f.status !== 'completed' ? 'font-bold text-[#DC2626]' : 'text-[#172B4D]'}>
                           {new Date(f.due_at).toLocaleString([], {
                             month: 'short',
                             day: 'numeric',
@@ -668,7 +668,7 @@ export function FollowUpsPage() {
               className={inputClass}
             />
           </div>
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#E4E9F0]">
+          <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
             <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
               Cancel
             </Button>
@@ -697,7 +697,7 @@ export function FollowUpsPage() {
               className={inputClass}
             />
           </div>
-          <div className="flex justify-end gap-2 border-t border-[#E4E9F0] pt-2">
+          <div className="flex justify-end gap-2 border-t border-[#E2E8F0] pt-2">
             <Button type="button" variant="outline" onClick={() => setCompleting(null)}>
               Cancel
             </Button>
@@ -753,7 +753,7 @@ export function FollowUpsPage() {
               </select>
             </div>
           </div>
-          <div className="flex justify-end gap-2 border-t border-[#E4E9F0] pt-2">
+          <div className="flex justify-end gap-2 border-t border-[#E2E8F0] pt-2">
             <Button type="button" variant="outline" onClick={() => setReassigning(null)}>
               Cancel
             </Button>
@@ -782,7 +782,7 @@ export function FollowUpsPage() {
               className={inputClass}
             />
           </div>
-          <div className="flex justify-end gap-2 border-t border-[#E4E9F0] pt-2">
+          <div className="flex justify-end gap-2 border-t border-[#E2E8F0] pt-2">
             <Button type="button" variant="outline" onClick={() => setResolvingEsc(null)}>
               Cancel
             </Button>

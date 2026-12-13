@@ -259,7 +259,7 @@ export function RequestsPage() {
       {/* Filter and Search Bar */}
       <Card className="p-4 space-y-3">
         {callIdFilter && (
-          <div className="flex items-center justify-between rounded-lg border border-[#E4E9F0] bg-[#EAF1F8] px-3 py-1.5 text-xs text-[#172B4D]">
+          <div className="flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#EFF6FF] px-3 py-1.5 text-xs text-[#172B4D]">
             <span>Filtered to Call ID #{callIdFilter}</span>
             <button
               type="button"
@@ -267,7 +267,7 @@ export function RequestsPage() {
                 searchParams.delete('call_id');
                 setSearchParams(searchParams);
               }}
-              className="font-semibold text-[#2F6BBA] hover:underline cursor-pointer"
+              className="font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
             >
               Clear Call Filter
             </button>
@@ -275,7 +275,7 @@ export function RequestsPage() {
         )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="relative">
-            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#667085]" />
+            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#64748B]" />
             <input
               type="text"
               value={search}
@@ -316,7 +316,7 @@ export function RequestsPage() {
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#F6F8FB] text-xs uppercase text-[#667085]">
+              <thead className="bg-[#F4F7FB] text-xs uppercase text-[#64748B]">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Request Ref</th>
                   <th className="px-4 py-3 font-semibold">Customer</th>
@@ -327,25 +327,25 @@ export function RequestsPage() {
                   <th className="px-4 py-3 text-right font-semibold">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E4E9F0]">
+              <tbody className="divide-y divide-[#E2E8F0]">
                 {requests.map((r) => (
-                  <tr key={r.id} className="hover:bg-[#F6F8FB]/60 transition-colors">
-                    <td className="px-4 py-3 font-mono text-xs font-semibold text-[#2F6BBA]">
+                  <tr key={r.id} className="hover:bg-[#F4F7FB]/60 transition-colors">
+                    <td className="px-4 py-3 font-mono text-xs font-semibold text-[#1D4ED8]">
                       {r.request_reference}
                       {r.call_reference && (
-                        <div className="text-[11px] text-[#667085]">Call: {r.call_reference}</div>
+                        <div className="text-[11px] text-[#64748B]">Call: {r.call_reference}</div>
                       )}
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-semibold text-[#172B4D]">{r.customer_name}</div>
-                      <div className="text-xs text-[#667085]">{r.customer_phone}</div>
+                      <div className="text-xs text-[#64748B]">{r.customer_phone}</div>
                     </td>
                     <td className="px-4 py-3 text-xs">
                       {r.items.map((item, idx) => (
                         <div key={idx} className="flex items-center gap-1.5 py-0.5">
-                          <span className="font-medium text-[#172B4D]">• {item.medicine_name}</span>
-                          {item.strength && <span className="text-[#667085]">{item.strength}</span>}
-                          {item.quantity && <span className="text-[#667085]">({item.quantity})</span>}
+                          <span className="font-medium text-teal-800">• {item.medicine_name}</span>
+                          {item.strength && <span className="text-[#64748B]">{item.strength}</span>}
+                          {item.quantity && <span className="text-[#64748B]">({item.quantity})</span>}
                           <Badge tone={availabilityTone(item.availability_status)}>
                             {item.availability_status.replace(/_/g, ' ')}
                           </Badge>
@@ -354,7 +354,7 @@ export function RequestsPage() {
                     </td>
                     <td className="px-4 py-3 text-xs">
                       <div className="font-medium text-[#172B4D]">{r.branch_name || `Branch #${r.branch_id}`}</div>
-                      <div className="text-[#667085]">{r.assigned_employee_name || 'Unassigned'}</div>
+                      <div className="text-[#64748B]">{r.assigned_employee_name || 'Unassigned'}</div>
                     </td>
                     <td className="px-4 py-3">
                       <Badge tone={r.priority === 'urgent' ? 'red' : r.priority === 'high' ? 'amber' : 'neutral'}>
@@ -458,7 +458,7 @@ export function RequestsPage() {
               </Button>
             </div>
             {items.map((item, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-2 rounded-lg border border-[#E4E9F0] bg-[#F6F8FB] p-2.5">
+              <div key={idx} className="grid grid-cols-12 gap-2 rounded-lg border border-[#E2E8F0] bg-[#F4F7FB] p-2.5">
                 <input
                   type="text"
                   required
@@ -492,7 +492,7 @@ export function RequestsPage() {
                     <button
                       type="button"
                       onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
-                      className="text-[#C74646] hover:text-rose-800 cursor-pointer"
+                      className="text-[#DC2626] hover:text-rose-800 cursor-pointer"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -513,7 +513,7 @@ export function RequestsPage() {
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#E4E9F0]">
+          <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
             <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
               Cancel
             </Button>
@@ -533,19 +533,19 @@ export function RequestsPage() {
           maxWidth="max-w-3xl"
         >
           <form onSubmit={handleUpdate} className="space-y-4 text-sm">
-            <div className="grid grid-cols-2 gap-3 rounded-lg border border-[#E4E9F0] bg-[#F6F8FB] p-3 text-xs sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 rounded-lg border border-[#E2E8F0] bg-[#F4F7FB] p-3 text-xs sm:grid-cols-4">
               <div>
-                <div className="text-[#667085]">Customer</div>
+                <div className="text-[#64748B]">Customer</div>
                 <div className="font-semibold text-[#172B4D] mt-0.5">{selected.customer_name}</div>
-                <div className="text-[#667085]">{selected.customer_phone}</div>
+                <div className="text-[#64748B]">{selected.customer_phone}</div>
               </div>
               <div>
-                <div className="text-[#667085]">Branch</div>
+                <div className="text-[#64748B]">Branch</div>
                 <div className="font-semibold text-[#172B4D] mt-0.5">{selected.branch_name}</div>
-                <div className="text-[#667085]">Staff: {selected.assigned_employee_name || 'Unassigned'}</div>
+                <div className="text-[#64748B]">Staff: {selected.assigned_employee_name || 'Unassigned'}</div>
               </div>
               <div>
-                <div className="text-[#667085]">Current Status</div>
+                <div className="text-[#64748B]">Current Status</div>
                 <div className="mt-0.5">
                   <Badge tone={statusTone(selected.status)}>
                     {STATUS_LABELS[selected.status] || selected.status.replace(/_/g, ' ')}
@@ -553,7 +553,7 @@ export function RequestsPage() {
                 </div>
               </div>
               <div>
-                <div className="text-[#667085]">Priority</div>
+                <div className="text-[#64748B]">Priority</div>
                 <div className="mt-0.5">
                   <Badge
                     tone={
@@ -577,10 +577,10 @@ export function RequestsPage() {
                 {editItems.map((item, idx) => (
                   <div
                     key={idx}
-                    className="grid grid-cols-1 gap-2 rounded-lg border border-[#E4E9F0] bg-white p-3 sm:grid-cols-12"
+                    className="grid grid-cols-1 gap-2 rounded-lg border border-[#E2E8F0] bg-white p-3 sm:grid-cols-12"
                   >
                     <div className="sm:col-span-4">
-                      <label className="text-[10px] font-semibold text-[#667085] block">Medicine Name</label>
+                      <label className="text-[10px] font-semibold text-[#64748B] block">Medicine Name</label>
                       <input
                         type="text"
                         disabled={!canUpdate}
@@ -594,7 +594,7 @@ export function RequestsPage() {
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="text-[10px] font-semibold text-[#667085] block">Strength</label>
+                      <label className="text-[10px] font-semibold text-[#64748B] block">Strength</label>
                       <input
                         type="text"
                         disabled={!canUpdate}
@@ -608,7 +608,7 @@ export function RequestsPage() {
                       />
                     </div>
                     <div className="sm:col-span-3">
-                      <label className="text-[10px] font-semibold text-[#667085] block">Availability</label>
+                      <label className="text-[10px] font-semibold text-[#64748B] block">Availability</label>
                       <select
                         disabled={!canUpdate}
                         value={item.availability_status}
@@ -629,7 +629,7 @@ export function RequestsPage() {
                       </select>
                     </div>
                     <div className="sm:col-span-3">
-                      <label className="text-[10px] font-semibold text-[#667085] block">Quoted Price (Rs)</label>
+                      <label className="text-[10px] font-semibold text-[#64748B] block">Quoted Price (Rs)</label>
                       <input
                         type="text"
                         disabled={!canUpdate}
@@ -678,7 +678,7 @@ export function RequestsPage() {
             {/* Cancellation reason if marked cancelled */}
             {editStatus === 'cancelled' && (
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#C74646]">Mandatory Cancellation Reason *</label>
+                <label className="mb-1 block text-xs font-semibold text-[#DC2626]">Mandatory Cancellation Reason *</label>
                 <textarea
                   rows={2}
                   required
@@ -693,7 +693,7 @@ export function RequestsPage() {
             {/* Resolution Details */}
             {(editStatus === 'resolved' || editStatus === 'closed') && (
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#16845B]">Collection / Resolution Notes</label>
+                <label className="mb-1 block text-xs font-semibold text-[#16A34A]">Collection / Resolution Notes</label>
                 <textarea
                   rows={2}
                   value={editResolution}
@@ -719,19 +719,19 @@ export function RequestsPage() {
             )}
 
             {/* Status History Timeline */}
-            <div className="space-y-2 border-t border-[#E4E9F0] pt-3">
+            <div className="space-y-2 border-t border-[#E2E8F0] pt-3">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#172B4D]">
-                <History className="h-3.5 w-3.5 text-[#2F6BBA]" />
+                <History className="h-3.5 w-3.5 text-[#1D4ED8]" />
                 <span>Audit Status History</span>
               </div>
               <div className="space-y-1.5 max-h-36 overflow-y-auto">
                 {selected.status_history.map((h) => (
-                  <div key={h.id} className="flex items-center justify-between rounded bg-[#F6F8FB] px-2.5 py-1.5 text-xs">
+                  <div key={h.id} className="flex items-center justify-between rounded bg-[#F4F7FB] px-2.5 py-1.5 text-xs">
                     <div>
                       <Badge tone={statusTone(h.to_status)}>{STATUS_LABELS[h.to_status] || h.to_status}</Badge>
-                      <span className="ml-2 text-[#667085]">{h.note || 'Status updated'}</span>
+                      <span className="ml-2 text-[#64748B]">{h.note || 'Status updated'}</span>
                     </div>
-                    <span className="font-mono text-[10px] text-[#667085]">
+                    <span className="font-mono text-[10px] text-[#64748B]">
                       {new Date(h.changed_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
@@ -739,7 +739,7 @@ export function RequestsPage() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-[#E4E9F0] pt-2">
+            <div className="flex justify-end gap-2 border-t border-[#E2E8F0] pt-2">
               <Button type="button" variant="outline" onClick={() => setSelected(null)}>
                 Close
               </Button>

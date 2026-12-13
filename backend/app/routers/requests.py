@@ -13,6 +13,7 @@ from app.core.rbac import AuthContext, require_permissions
 from app.models.identity import Employee
 from app.models.operations import Call, Customer
 from app.models.requests import (
+    MedicineCatalogItem,
     MedicineRequest,
     MedicineRequestItem,
     RequestStatusHistory,
@@ -24,6 +25,12 @@ from app.schemas.requests import (
     MedicineRequestOut,
     MedicineRequestUpdateIn,
     RequestStatusHistoryOut,
+)
+from app.services.catalog_service import (
+    calculate_line_pricing,
+    calculate_order_total,
+    canonicalize_unit,
+    quantize_money,
 )
 
 router = APIRouter(prefix="/api/requests", tags=["Medicine Requests"])
@@ -64,6 +71,7 @@ def _serialize_request(req: MedicineRequest) -> MedicineRequestOut:
         resolution_details=req.resolution_details,
         cancellation_reason=req.cancellation_reason,
         required_followup_at=req.required_followup_at,
+        order_total=req.order_total,
         resolved_at=req.resolved_at,
         closed_at=req.closed_at,
         created_at=req.created_at,
@@ -71,13 +79,18 @@ def _serialize_request(req: MedicineRequest) -> MedicineRequestOut:
         items=[
             MedicineRequestItemOut(
                 id=i.id,
+                catalog_item_id=i.catalog_item_id,
                 medicine_name=i.medicine_name,
                 strength=i.strength,
                 dosage_form=i.dosage_form,
                 quantity=i.quantity,
+                quantity_value=i.quantity_value,
+                quantity_unit=i.quantity_unit,
                 availability_status=i.availability_status,
                 price_inquiry=i.price_inquiry,
                 quoted_price=i.quoted_price,
+                unit_price=i.unit_price,
+                line_total=i.line_total,
                 verification_status=i.verification_status,
                 notes=i.notes,
             )
@@ -245,21 +258,55 @@ def create_request(
     db.add(req)
     db.flush()
 
+    line_totals = []
     for item in payload.items:
+        cat_item = db.get(MedicineCatalogItem, item.catalog_item_id) if item.catalog_item_id else None
+        if cat_item is not None and not cat_item.is_active:
+            cat_item = None
+        qty_val = item.quantity_value
+        qty_unit = canonicalize_unit(item.quantity_unit)
+        # Never trust client-supplied unit_price/line_total when a DB catalogue entry is linked;
+        # always re-fetch authoritative price from the database catalogue.
+        if cat_item is not None:
+            calc = calculate_line_pricing(
+                catalog_item=cat_item,
+                quantity_value=qty_val,
+                quantity_unit=qty_unit,
+            )
+            unit_price = calc.unit_price
+            line_total = calc.line_total
+            quoted_price = (
+                f"₹{line_total:.2f}"
+                if line_total is not None
+                else (f"₹{unit_price:.2f} / {cat_item.pack_unit}" if unit_price is not None else item.quoted_price)
+            )
+        else:
+            unit_price = quantize_money(item.unit_price)
+            line_total = quantize_money(item.line_total)
+            quoted_price = item.quoted_price
+
+        line_totals.append(line_total)
         db.add(
             MedicineRequestItem(
                 request_id=req.id,
+                catalog_item_id=cat_item.id if cat_item else None,
                 medicine_name=item.medicine_name.strip(),
                 strength=item.strength,
                 dosage_form=item.dosage_form,
                 quantity=item.quantity,
+                quantity_value=qty_val,
+                quantity_unit=qty_unit,
                 availability_status=item.availability_status,
-                price_inquiry=item.price_inquiry,
-                quoted_price=item.quoted_price,
+                price_inquiry=item.price_inquiry or (unit_price is not None),
+                quoted_price=quoted_price,
+                unit_price=unit_price,
+                line_total=line_total,
                 verification_status=item.verification_status,
                 notes=item.notes,
             )
         )
+    if any(lt is not None for lt in line_totals):
+        req.order_total = calculate_order_total(line_totals)
 
     db.add(
         RequestStatusHistory(
@@ -405,21 +452,52 @@ def update_request(
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Request must have at least one item.")
         db.query(MedicineRequestItem).filter(MedicineRequestItem.request_id == req.id).delete()
         db.flush()
+        line_totals = []
         for item in payload.items:
+            cat_item = db.get(MedicineCatalogItem, item.catalog_item_id) if item.catalog_item_id else None
+            if cat_item is not None and not cat_item.is_active:
+                cat_item = None
+            qty_val = item.quantity_value
+            qty_unit = canonicalize_unit(item.quantity_unit)
+            if cat_item is not None:
+                calc = calculate_line_pricing(
+                    catalog_item=cat_item,
+                    quantity_value=qty_val,
+                    quantity_unit=qty_unit,
+                )
+                unit_price = calc.unit_price
+                line_total = calc.line_total
+                quoted_price = (
+                    f"₹{line_total:.2f}"
+                    if line_total is not None
+                    else (f"₹{unit_price:.2f} / {cat_item.pack_unit}" if unit_price is not None else item.quoted_price)
+                )
+            else:
+                unit_price = quantize_money(item.unit_price)
+                line_total = quantize_money(item.line_total)
+                quoted_price = item.quoted_price
+
+            line_totals.append(line_total)
             db.add(
                 MedicineRequestItem(
                     request_id=req.id,
+                    catalog_item_id=cat_item.id if cat_item else None,
                     medicine_name=item.medicine_name.strip(),
                     strength=item.strength,
                     dosage_form=item.dosage_form,
                     quantity=item.quantity,
+                    quantity_value=qty_val,
+                    quantity_unit=qty_unit,
                     availability_status=item.availability_status,
-                    price_inquiry=item.price_inquiry,
-                    quoted_price=item.quoted_price,
+                    price_inquiry=item.price_inquiry or (unit_price is not None),
+                    quoted_price=quoted_price,
+                    unit_price=unit_price,
+                    line_total=line_total,
                     verification_status=item.verification_status,
                     notes=item.notes,
                 )
             )
+        req.order_total = calculate_order_total(line_totals) if any(lt is not None for lt in line_totals) else None
         changes["items_updated"] = len(payload.items)
 
     write_audit_log(

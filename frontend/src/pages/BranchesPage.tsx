@@ -155,10 +155,10 @@ export function BranchesPage() {
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <Building2 className="h-5 w-5 text-[#3F72AF]" />
+                      <Building2 className="h-5 w-5 text-[#1D4ED8]" />
                       <div>
-                        <h3 className="text-sm font-bold text-[#112D4E]">{b.name}</h3>
-                        <p className="text-xs text-[#112D4E]/60">
+                        <h3 className="text-sm font-bold text-[#172B4D]">{b.name}</h3>
+                        <p className="text-xs text-[#172B4D]/60">
                           {b.code} • {b.city} • {b.zone_name || 'No zone'}
                         </p>
                       </div>
@@ -180,7 +180,7 @@ export function BranchesPage() {
                     </div>
                   )}
 
-                  <div className="mt-4 space-y-1.5 text-xs text-[#112D4E]/80">
+                  <div className="mt-4 space-y-1.5 text-xs text-[#172B4D]/80">
                     <div>Manager: <strong>{b.branch_manager_name || 'Unassigned'}</strong></div>
                     <div>
                       Active Staff: <strong>{b.employee_count}</strong> ({b.pharmacist_count ?? 0} pharmacist(s))
@@ -190,25 +190,25 @@ export function BranchesPage() {
                   </div>
 
                   {m && (
-                    <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg bg-[#F9F7F7] p-2.5 text-center text-xs">
+                    <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg bg-[#F4F7FB] p-2.5 text-center text-xs">
                       <div>
-                        <div className="font-bold text-[#112D4E]">{m.registered_calls}</div>
-                        <div className="text-[10px] text-[#112D4E]/60">Reg. Calls</div>
+                        <div className="font-bold text-[#172B4D]">{m.registered_calls}</div>
+                        <div className="text-[10px] text-[#172B4D]/60">Reg. Calls</div>
                       </div>
                       <div>
-                        <div className="font-bold text-[#112D4E]">{m.pending_requests}</div>
-                        <div className="text-[10px] text-[#112D4E]/60">Pending Reqs</div>
+                        <div className="font-bold text-[#172B4D]">{m.pending_requests}</div>
+                        <div className="text-[10px] text-[#172B4D]/60">Pending Reqs</div>
                       </div>
                       <div>
                         <div className="font-bold text-rose-600">{m.open_escalations}</div>
-                        <div className="text-[10px] text-[#112D4E]/60">Escalations</div>
+                        <div className="text-[10px] text-[#172B4D]/60">Escalations</div>
                       </div>
                     </div>
                   )}
                 </div>
 
                 {canEditSettings && (
-                  <div className="mt-4 pt-3 border-t border-[#DBE2EF] flex justify-end">
+                  <div className="mt-4 pt-3 border-t border-[#E2E8F0] flex justify-end">
                     <Button
                       size="sm"
                       variant="outline"
@@ -314,7 +314,7 @@ export function BranchesPage() {
                   ))}
                 </select>
               </div>
-              <label className="flex items-center gap-2 text-xs font-medium text-[#112D4E]">
+              <label className="flex items-center gap-2 text-xs font-medium text-[#172B4D]">
                 <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
                 Branch is active
               </label>

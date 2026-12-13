@@ -52,6 +52,10 @@ services:
       - key: OLLAMA_BASE_URL
         value: ""
 
+      # When SARVAM_API_KEY is added in Render Dashboard, backend prefers sarvam and falls back to faster_whisper.
+      - key: TRANSCRIPTION_FALLBACK_ENABLED
+        value: "true"
+
       - key: ESCALATION_BRANCH_MANAGER_OVERDUE_MINUTES
         value: "60"
 

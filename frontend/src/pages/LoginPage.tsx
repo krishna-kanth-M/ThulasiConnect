@@ -99,16 +99,16 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F6F8FB]">
+    <div className="flex min-h-screen bg-[#F4F7FB]">
       {/* Brand Information Column */}
-      <div className="hidden w-5/12 flex-col justify-between bg-[#17365D] p-10 text-white lg:flex">
+      <div className="hidden w-5/12 flex-col justify-between bg-[#173B67] p-10 text-white lg:flex">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2F6BBA] text-white shadow-xs">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1D4ED8] text-white shadow-xs">
             <Activity className="h-5 w-5" />
           </div>
           <div>
             <div className="text-lg font-bold">ThulasiConnect</div>
-            <div className="text-xs text-[#EAF1F8]/80">Pharmacy Operations Platform</div>
+            <div className="text-xs text-[#EFF6FF]/80">Pharmacy Operations Platform</div>
           </div>
         </div>
 
@@ -116,23 +116,23 @@ export function LoginPage() {
           <h1 className="text-3xl font-bold leading-tight">
             Accountable Call Management & Pharmacy Operations.
           </h1>
-          <p className="text-sm leading-relaxed text-[#EAF1F8]/85">
+          <p className="text-sm leading-relaxed text-[#EFF6FF]/85">
             Track customer medicine enquiries from call intake to verified collection with in-memory
             transcription, structured request tracking, callback reminders, and direct manager escalations.
           </p>
-          <div className="rounded-xl border border-white/15 bg-white/8 p-4 text-xs text-[#EAF1F8]">
+          <div className="rounded-xl border border-white/15 bg-white/8 p-4 text-xs text-[#EFF6FF]">
             <div className="flex items-center gap-2 font-semibold text-white">
-              <ShieldCheck className="h-4 w-4 text-[#EAF1F8]" />
+              <ShieldCheck className="h-4 w-4 text-[#EFF6FF]" />
               <span>Zero-Audio Storage Compliance</span>
             </div>
-            <p className="mt-1.5 leading-relaxed text-[#EAF1F8]/80">
+            <p className="mt-1.5 leading-relaxed text-[#EFF6FF]/80">
               ThulasiConnect never records or stores telephone audio on disk. Live speech is streamed locally in RAM and
               discarded immediately after text extraction.
             </p>
           </div>
         </div>
 
-        <div className="text-xs text-[#EAF1F8]/60">
+        <div className="text-xs text-[#EFF6FF]/60">
           Role-Based Access Control • PostgreSQL 16 • Branch-Isolated Operations • Transcript-Only Privacy
         </div>
       </div>
@@ -141,12 +141,12 @@ export function LoginPage() {
       <div className="flex flex-1 items-center justify-center p-6">
         <div className="w-full max-w-md">
           <div className="mb-6 flex items-center gap-2.5 lg:hidden">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#17365D] text-white">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#173B67] text-white">
               <Activity className="h-5 w-5" />
             </div>
             <div>
               <div className="font-bold text-[#172B4D]">ThulasiConnect</div>
-              <div className="text-xs text-[#667085]">Pharmacy Operations</div>
+              <div className="text-xs text-[#64748B]">Pharmacy Operations</div>
             </div>
           </div>
 
@@ -154,7 +154,7 @@ export function LoginPage() {
             {mode === 'login' && (
               <>
                 <h2 className="text-xl font-bold text-[#172B4D]">Sign in to your workspace</h2>
-                <p className="mt-1 text-xs text-[#667085]">
+                <p className="mt-1 text-xs text-[#64748B]">
                   Use your authorized Thulasi Pharmacy staff credentials.
                 </p>
 
@@ -176,7 +176,7 @@ export function LoginPage() {
                       Work Email
                     </label>
                     <div className="relative">
-                      <Mail className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#667085]" />
+                      <Mail className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#64748B]" />
                       <input
                         id="login-email"
                         type="email"
@@ -195,7 +195,7 @@ export function LoginPage() {
                       Password
                     </label>
                     <div className="relative">
-                      <Lock className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#667085]" />
+                      <Lock className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#64748B]" />
                       <input
                         id="login-password"
                         type="password"
@@ -221,54 +221,54 @@ export function LoginPage() {
                       setError(null);
                       setMode('reset_request');
                     }}
-                    className="font-medium text-[#2F6BBA] hover:underline cursor-pointer"
+                    className="font-medium text-[#1D4ED8] hover:underline cursor-pointer"
                   >
                     Forgot / Reset Password?
                   </button>
-                  <span className="text-[#667085]">RBAC Enforced</span>
+                  <span className="text-[#64748B]">RBAC Enforced</span>
                 </div>
 
-                <div className="mt-6 border-t border-[#E4E9F0] pt-4">
+                <div className="mt-6 border-t border-[#E2E8F0] pt-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
                       Authorized Staff Roles
                     </span>
-                    <span className="rounded-full bg-[#EAF1F8] px-2 py-0.5 text-[10px] font-medium text-[#2F6BBA]">
+                    <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-medium text-[#1D4ED8]">
                       3 Core Roles
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-[#667085]">
+                  <p className="mt-1 text-xs text-[#64748B]">
                     Select a role profile to pre-fill your work email:
                   </p>
                   <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
                     <button
                       type="button"
                       onClick={() => handleSelectAccount('pharmacist.rspuram@thulasipharmacy.local')}
-                      className="flex items-center gap-2 rounded-lg border border-[#E4E9F0] bg-[#F6F8FB] p-2.5 font-medium text-[#172B4D] hover:border-[#2F6BBA] hover:bg-white text-left cursor-pointer"
+                      className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F4F7FB] p-2.5 font-medium text-[#172B4D] hover:border-[#3B82F6] hover:bg-white text-left cursor-pointer"
                     >
                       <div>
                         <div className="font-semibold leading-tight">Pharmacist</div>
-                        <div className="text-[10px] text-[#667085]">RS Puram Branch</div>
+                        <div className="text-[10px] text-[#64748B]">RS Puram Branch</div>
                       </div>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleSelectAccount('manager.rspuram@thulasipharmacy.local')}
-                      className="flex items-center gap-2 rounded-lg border border-[#E4E9F0] bg-[#F6F8FB] p-2.5 font-medium text-[#172B4D] hover:border-[#2F6BBA] hover:bg-white text-left cursor-pointer"
+                      className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F4F7FB] p-2.5 font-medium text-[#172B4D] hover:border-[#3B82F6] hover:bg-white text-left cursor-pointer"
                     >
                       <div>
                         <div className="font-semibold leading-tight">Branch Manager</div>
-                        <div className="text-[10px] text-[#667085]">Branch Supervision</div>
+                        <div className="text-[10px] text-[#64748B]">Branch Supervision</div>
                       </div>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleSelectAccount('owner@thulasipharmacy.local')}
-                      className="flex items-center gap-2 rounded-lg border border-[#E4E9F0] bg-[#F6F8FB] p-2.5 font-medium text-[#172B4D] hover:border-[#2F6BBA] hover:bg-white text-left cursor-pointer"
+                      className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F4F7FB] p-2.5 font-medium text-[#172B4D] hover:border-[#3B82F6] hover:bg-white text-left cursor-pointer"
                     >
                       <div>
                         <div className="font-semibold leading-tight">Owner</div>
-                        <div className="text-[10px] text-[#667085]">All Branches & Admin</div>
+                        <div className="text-[10px] text-[#64748B]">All Branches & Admin</div>
                       </div>
                     </button>
                   </div>
@@ -278,8 +278,8 @@ export function LoginPage() {
 
             {mode === 'reset_request' && (
               <>
-                <h2 className="text-xl font-bold text-[#112D4E]">Request Password Reset</h2>
-                <p className="mt-1 text-xs text-[#112D4E]/65">
+                <h2 className="text-xl font-bold text-[#172B4D]">Request Password Reset</h2>
+                <p className="mt-1 text-xs text-[#172B4D]/65">
                   Enter your account email to generate a single-use 30-minute reset token.
                 </p>
                 {sessionNotice && !error && (
@@ -295,7 +295,7 @@ export function LoginPage() {
                 )}
                 <form onSubmit={handleResetRequest} className="mt-5 space-y-4">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-[#112D4E]" htmlFor="reset-email">
+                    <label className="mb-1 block text-xs font-semibold text-[#172B4D]" htmlFor="reset-email">
                       Account Email
                     </label>
                     <input
@@ -328,8 +328,8 @@ export function LoginPage() {
 
             {mode === 'reset_confirm' && (
               <>
-                <h2 className="text-xl font-bold text-[#112D4E]">Confirm Password Reset</h2>
-                <p className="mt-1 text-xs text-[#112D4E]/65">
+                <h2 className="text-xl font-bold text-[#172B4D]">Confirm Password Reset</h2>
+                <p className="mt-1 text-xs text-[#172B4D]/65">
                   Paste your reset token and choose a new password (minimum 8 characters).
                 </p>
                 {devTokenNotice && (
@@ -351,11 +351,11 @@ export function LoginPage() {
                 )}
                 <form onSubmit={handleResetConfirm} className="mt-4 space-y-4">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-[#112D4E]" htmlFor="reset-token">
+                    <label className="mb-1 block text-xs font-semibold text-[#172B4D]" htmlFor="reset-token">
                       Reset Token
                     </label>
                     <div className="relative">
-                      <KeyRound className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#112D4E]/45" />
+                      <KeyRound className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#172B4D]/45" />
                       <input
                         id="reset-token"
                         type="text"
@@ -367,7 +367,7 @@ export function LoginPage() {
                     </div>
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-[#112D4E]" htmlFor="reset-new-pw">
+                    <label className="mb-1 block text-xs font-semibold text-[#172B4D]" htmlFor="reset-new-pw">
                       New Password
                     </label>
                     <input
@@ -399,7 +399,7 @@ export function LoginPage() {
             )}
           </Card>
 
-          <p className="mt-4 text-center text-[11px] text-[#112D4E]/60">
+          <p className="mt-4 text-center text-[11px] text-[#172B4D]/60">
             Initial development admin setup is documented in <code className="font-mono">README.md</code> using{' '}
             <code className="font-mono">python -m app.cli.bootstrap_admin</code>.
           </p>

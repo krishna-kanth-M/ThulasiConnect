@@ -243,11 +243,43 @@ export interface CallDetailOut extends CallOut {
   followup_ids: number[];
 }
 
+export interface MedicineCatalogItemOut {
+  id: number;
+  generic_name: string;
+  brand_name: string | null;
+  strength: string | null;
+  dosage_form: string;
+  pack_size: number | null;
+  pack_unit: string;
+  price_per_pack: string | null;
+  stock_status: string;
+  requires_prescription: boolean;
+  is_active: boolean;
+  is_test_seed: boolean;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ExtractedMedicineSuggestion {
   medicine_name: string;
   strength: string | null;
   dosage_form: string | null;
   quantity: string | null;
+  quantity_value?: string | null;
+  quantity_unit?: string | null;
+  catalog_item_id?: number | null;
+  catalog_match_status?: string;
+  matched_generic_name?: string | null;
+  matched_brand_name?: string | null;
+  pack_size?: number | null;
+  pack_unit?: string | null;
+  unit_price?: string | null;
+  line_total?: string | null;
+  price_status?: string;
+  requires_confirmation?: boolean;
+  confidence?: number | null;
+  candidate_matches?: MedicineCatalogItemOut[];
   availability_question: boolean;
   pricing_question: boolean;
   verification_status: 'ai_suggested' | 'missing_info';
@@ -257,10 +289,12 @@ export interface ExtractedMedicineSuggestion {
 export interface AIExtractResponse {
   source: string;
   model_used: string;
+  ollama_used?: boolean;
   disclaimer: string;
   summary_suggestion: string;
   customer_name_mentioned?: string | null;
   urgency_indicator?: string;
+  order_total?: string | null;
   uncertain_fields?: string[];
   medicines: ExtractedMedicineSuggestion[];
   availability_questions: string[];
@@ -272,15 +306,31 @@ export interface AIExtractResponse {
 
 export interface MedicineRequestItem {
   id?: number;
+  catalog_item_id?: number | null;
   medicine_name: string;
   strength: string | null;
   dosage_form: string | null;
   quantity: string | null;
+  quantity_value?: string | null;
+  quantity_unit?: string | null;
   availability_status: 'unknown' | 'available' | 'out_of_stock' | 'order_required' | 'partial';
   price_inquiry: boolean;
   quoted_price: string | null;
+  unit_price?: string | null;
+  line_total?: string | null;
   verification_status: 'employee_confirmed' | 'ai_suggested' | 'missing_info';
   notes: string | null;
+  // Client UI state helpers
+  catalog_match_status?: string;
+  price_status?: string;
+  pack_size?: number | null;
+  pack_unit?: string | null;
+  requires_prescription?: boolean;
+  requires_confirmation?: boolean;
+  is_test_seed?: boolean;
+  is_manually_edited?: boolean;
+  confidence?: number | null;
+  candidate_matches?: MedicineCatalogItemOut[];
 }
 
 export interface RequestStatusHistoryOut {
@@ -312,6 +362,7 @@ export interface MedicineRequestOut {
   resolution_details: string | null;
   cancellation_reason: string | null;
   required_followup_at: string | null;
+  order_total?: string | null;
   resolved_at: string | null;
   closed_at: string | null;
   created_at: string;

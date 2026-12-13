@@ -42,7 +42,7 @@ export function NotificationsPage() {
         subtitle="Follow-up reminders, request assignments, and supervisory escalations directed to your account."
         actions={
           <>
-            <label className="inline-flex items-center gap-2 rounded-lg border border-[#DBE2EF] bg-white px-3 py-2 text-xs font-medium">
+            <label className="inline-flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium">
               <input type="checkbox" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />
               Unread only
             </label>
@@ -69,20 +69,20 @@ export function NotificationsPage() {
             <Card
               key={n.id}
               className={`p-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between ${
-                n.is_read ? 'opacity-75' : 'border-l-4 border-l-[#3F72AF]'
+                n.is_read ? 'opacity-75' : 'border-l-4 border-l-[#3B82F6]'
               }`}
             >
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Bell className="h-4 w-4 text-[#3F72AF]" />
-                  <span className="text-sm font-bold text-[#112D4E]">{n.title}</span>
+                  <Bell className="h-4 w-4 text-[#1D4ED8]" />
+                  <span className="text-sm font-bold text-[#172B4D]">{n.title}</span>
                   <Badge tone={n.severity === 'critical' ? 'red' : n.severity === 'warning' ? 'amber' : 'blue'}>
                     {n.category}
                   </Badge>
                   {!n.is_read && <Badge tone="navy">New</Badge>}
                 </div>
-                <p className="text-xs text-[#112D4E]/80">{n.message}</p>
-                <div className="text-[11px] text-[#112D4E]/55">{new Date(n.created_at).toLocaleString()}</div>
+                <p className="text-xs text-[#172B4D]/80">{n.message}</p>
+                <div className="text-[11px] text-[#172B4D]/55">{new Date(n.created_at).toLocaleString()}</div>
               </div>
               {!n.is_read && (
                 <Button size="sm" variant="outline" onClick={() => void handleMarkRead(n.id)}>

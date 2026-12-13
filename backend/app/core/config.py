@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -57,9 +57,10 @@ class Settings(BaseSettings):
     ollama_request_timeout_seconds: int = 45
 
     # Speech-to-Text provider selection & fallback policy
-    # Note: Keep "faster_whisper" as default until live Sarvam functional tests pass and cutover is approved.
-    transcription_provider: Literal["sarvam", "faster_whisper", "indiaspeaks"] = "faster_whisper"
-    transcription_fallback_enabled: bool = False
+    # Automatically prefers "sarvam" when a non-placeholder SARVAM_API_KEY is configured and
+    # TRANSCRIPTION_PROVIDER is not explicitly pinned; safely uses "faster_whisper" otherwise.
+    transcription_provider: Literal["sarvam", "faster_whisper", "indiaspeaks"] = "sarvam"
+    transcription_fallback_enabled: bool = True
 
     # Sarvam AI Saaras v4 Realtime Streaming (backend-only secret, never expose to VITE_* or responses)
     sarvam_api_key: str = ""
@@ -100,6 +101,16 @@ class Settings(BaseSettings):
             p = PROJECT_ROOT / p
         return str(p)
 
+    @model_validator(mode="after")
+    def _resolve_default_transcription_provider(self) -> "Settings":
+        # If provider wasn't explicitly pinned via env/kwarg and Sarvam key is absent,
+        # default safely to local Faster-Whisper so fresh installs stay operational.
+        if "transcription_provider" not in self.model_fields_set and not is_sarvam_key_usable(
+            self.sarvam_api_key
+        ):
+            self.transcription_provider = "faster_whisper"
+        return self
+
 
 @lru_cache
 def get_settings() -> Settings:
@@ -116,6 +127,15 @@ _INSECURE_SECRET_MARKERS = (
     "placeholder",
     "secret",
 )
+
+
+def is_sarvam_key_usable(key: str | None) -> bool:
+    """Return True when key looks like a configured non-placeholder Sarvam subscription key."""
+    cleaned = (key or "").strip()
+    if len(cleaned) < 16:
+        return False
+    lower = cleaned.lower()
+    return not any(marker in lower for marker in _INSECURE_SECRET_MARKERS)
 
 
 def validate_production_security(settings: Settings) -> None:

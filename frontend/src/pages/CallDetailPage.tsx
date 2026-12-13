@@ -192,21 +192,21 @@ export function CallDetailPage() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card className="p-5 space-y-3 text-sm">
-          <h2 className="border-b border-[#DBE2EF] pb-2 font-bold text-[#112D4E]">Call Metadata</h2>
+          <h2 className="border-b border-[#E2E8F0] pb-2 font-bold text-[#172B4D]">Call Metadata</h2>
           <div className="flex justify-between text-xs">
-            <span className="text-[#112D4E]/60">Source Type</span>
+            <span className="text-[#172B4D]/60">Source Type</span>
             <Badge tone={call.call_source_type === 'browser_microphone_test' ? 'amber' : 'blue'}>
               {call.call_source_type}
             </Badge>
           </div>
           <div className="flex justify-between text-xs">
-            <span className="text-[#112D4E]/60">Customer</span>
+            <span className="text-[#172B4D]/60">Customer</span>
             <span className="font-semibold">
               {call.customer_name || 'Unspecified'} ({call.customer_phone || '—'})
             </span>
           </div>
           <div className="flex justify-between text-xs">
-            <span className="text-[#112D4E]/60">Employee</span>
+            <span className="text-[#172B4D]/60">Employee</span>
             <span className="font-semibold">{call.employee_name || 'Unassigned'}</span>
           </div>
 
@@ -253,26 +253,26 @@ export function CallDetailPage() {
             </div>
           </div>
 
-          <div className="rounded-lg border border-[#DBE2EF] bg-[#F9F7F7] p-3 text-[11px] text-[#112D4E]/80">
-            <div className="flex items-center gap-1.5 font-semibold text-[#112D4E]">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#3F72AF]" />
+          <div className="rounded-lg border border-[#E2E8F0] bg-[#F4F7FB] p-3 text-[11px] text-[#172B4D]/80">
+            <div className="flex items-center gap-1.5 font-semibold text-[#172B4D]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#1D4ED8]" />
               <span>No Audio Stored</span>
             </div>
             <p className="mt-1">Audio playback is intentionally disabled. Only verified text transcripts are retained.</p>
           </div>
 
           {/* Linked Requests & Follow-Ups Navigation */}
-          <div className="border-t border-[#DBE2EF] pt-3 space-y-2 text-xs">
-            <div className="font-bold text-[#112D4E]">Linked Operational Records</div>
+          <div className="border-t border-[#E2E8F0] pt-3 space-y-2 text-xs">
+            <div className="font-bold text-[#172B4D]">Linked Operational Records</div>
             <div className="flex items-center justify-between">
-              <span className="text-[#112D4E]/70">Medicine Requests ({call.request_ids.length})</span>
-              <Link to={`/requests?call_id=${call.id}`} className="font-semibold text-[#3F72AF] hover:underline">
+              <span className="text-[#172B4D]/70">Medicine Requests ({call.request_ids.length})</span>
+              <Link to={`/requests?call_id=${call.id}`} className="font-semibold text-[#1D4ED8] hover:underline">
                 {call.request_ids.length > 0 ? `View Requests (${call.request_ids.map((r) => `#${r}`).join(', ')})` : 'Open Requests'}
               </Link>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[#112D4E]/70">Scheduled Follow-ups ({call.followup_ids.length})</span>
-              <Link to="/followups" className="font-semibold text-[#3F72AF] hover:underline">
+              <span className="text-[#172B4D]/70">Scheduled Follow-ups ({call.followup_ids.length})</span>
+              <Link to="/followups" className="font-semibold text-[#1D4ED8] hover:underline">
                 {call.followup_ids.length > 0 ? `View Follow-ups (${call.followup_ids.map((f) => `#${f}`).join(', ')})` : 'Open Follow-ups'}
               </Link>
             </div>
@@ -280,10 +280,10 @@ export function CallDetailPage() {
         </Card>
 
         <Card className="p-5 lg:col-span-2">
-          <div className="mb-3 flex items-center justify-between border-b border-[#DBE2EF] pb-2">
+          <div className="mb-3 flex items-center justify-between border-b border-[#E2E8F0] pb-2">
             <div>
-              <h2 className="text-sm font-bold text-[#112D4E]">Text Transcript Segments</h2>
-              <p className="text-xs text-[#112D4E]/60">
+              <h2 className="text-sm font-bold text-[#172B4D]">Text Transcript Segments</h2>
+              <p className="text-xs text-[#172B4D]/60">
                 {call.transcript
                   ? `Model: ${call.transcript.model_used || 'N/A'} • Review: ${call.transcript.review_status}`
                   : 'No transcript stored for this call yet.'}
@@ -310,8 +310,8 @@ export function CallDetailPage() {
                 const trMeta = getTranslationStatusMeta(seg.translation_status);
 
                 return (
-                  <div key={idx} className="rounded-lg border border-[#DBE2EF] bg-[#F9F7F7] p-3 text-xs">
-                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#112D4E]/65">
+                  <div key={idx} className="rounded-lg border border-[#E2E8F0] bg-[#F4F7FB] p-3 text-xs">
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#172B4D]/65">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge tone="navy">{seg.speaker_label}</Badge>
                         <span className="font-mono">
@@ -322,7 +322,7 @@ export function CallDetailPage() {
                       {seg.confidence !== null && <span>Conf: {Math.round(seg.confidence * 100)}%</span>}
                     </div>
                     <div className="mt-1">
-                      <span className="text-[10px] font-semibold uppercase tracking-wide text-[#112D4E]/55">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-[#172B4D]/55">
                         Original
                       </span>
                       <textarea
@@ -347,14 +347,14 @@ export function CallDetailPage() {
                             }),
                           );
                         }}
-                        className="mt-0.5 w-full rounded border border-[#DBE2EF] bg-white p-2 text-xs text-[#112D4E]"
+                        className="mt-0.5 w-full rounded border border-[#E2E8F0] bg-white p-2 text-xs text-[#172B4D]"
                       />
                     </div>
                     {showTranslationBox && (
-                      <div className="mt-2 rounded-md border border-[#E4E9F0] bg-white p-2">
+                      <div className="mt-2 rounded-md border border-[#E2E8F0] bg-white p-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#17365D]">
-                            <Languages className="h-3.5 w-3.5 text-[#2F6BBA]" />
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#173B67]">
+                            <Languages className="h-3.5 w-3.5 text-[#1D4ED8]" />
                             <span>English</span>
                             <Badge tone={trMeta.tone}>{trMeta.label}</Badge>
                           </div>
@@ -383,18 +383,18 @@ export function CallDetailPage() {
                           <p
                             className={`mt-1 text-xs ${
                               seg.translation_status === 'outdated'
-                                ? 'text-[#112D4E]/60 line-through'
-                                : 'text-[#112D4E]'
+                                ? 'text-[#172B4D]/60 line-through'
+                                : 'text-[#172B4D]'
                             }`}
                           >
                             {seg.translated_text_en}
                           </p>
                         ) : seg.translation_status === 'failed' ? (
-                          <p className="mt-1 text-[11px] text-[#C74646]">
+                          <p className="mt-1 text-[11px] text-[#DC2626]">
                             {seg.translation_error || 'Translation unavailable.'}
                           </p>
                         ) : (
-                          <p className="mt-1 text-[11px] italic text-[#112D4E]/60">
+                          <p className="mt-1 text-[11px] italic text-[#172B4D]/60">
                             English translation pending.
                           </p>
                         )}

@@ -21,6 +21,20 @@ from app.services.transcription.models import (
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
 
+def _normalize_whisper_language(language: str | None) -> str | None:
+    """Normalize BCP-47 tags (e.g. ta-IN, en-IN) into ISO-639-1 codes accepted by Faster-Whisper."""
+    if not language:
+        return None
+    clean = language.strip().lower()
+    if clean in ("", "auto", "unknown", "ta-en", "tanglish"):
+        return None
+    if "-" in clean:
+        prefix = clean.split("-", 1)[0]
+        if len(prefix) == 2:
+            return prefix
+    return clean
+
+
 class FasterWhisperProvider(TranscriptionProvider):
     """Thread-safe adapter wrapping local Faster-Whisper (CPU INT8, Silero VAD)."""
 
@@ -169,7 +183,7 @@ class FasterWhisperProvider(TranscriptionProvider):
                 }
 
             model = self._ensure_model()
-            lang_arg = None if (not language or language == "auto") else language
+            lang_arg = _normalize_whisper_language(language)
             segments_iter, info = model.transcribe(
                 audio_f32,
                 beam_size=settings.whisper_beam_size,

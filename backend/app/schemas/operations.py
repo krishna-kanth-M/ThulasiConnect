@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.requests import MedicineCatalogItemOut
+
 CallDirection = Literal["inbound", "outbound"]
 CallSourceType = Literal[
     "browser_microphone_test",
@@ -206,6 +208,20 @@ class ExtractedMedicineSuggestion(BaseModel):
     strength: str | None = None
     dosage_form: str | None = None
     quantity: str | None = None
+    quantity_value: str | None = None
+    quantity_unit: str | None = None
+    catalog_item_id: int | None = None
+    catalog_match_status: str = "unmatched"
+    matched_generic_name: str | None = None
+    matched_brand_name: str | None = None
+    pack_size: int | None = None
+    pack_unit: str | None = None
+    unit_price: str | None = None
+    line_total: str | None = None
+    price_status: str = "catalogue_match_not_found"
+    requires_confirmation: bool = True
+    confidence: float | None = None
+    candidate_matches: list[MedicineCatalogItemOut] = []
     availability_question: bool = False
     pricing_question: bool = False
     verification_status: Literal["ai_suggested", "missing_info"] = "ai_suggested"
@@ -213,12 +229,14 @@ class ExtractedMedicineSuggestion(BaseModel):
 
 
 class AIExtractResponseOut(BaseModel):
-    source: str  # ollama | heuristic_fallback
+    source: str  # ollama | heuristic_fallback | hybrid_catalog
     model_used: str
+    ollama_used: bool = False
     disclaimer: str
     summary_suggestion: str
     customer_name_mentioned: str | None = None
     urgency_indicator: str = "normal"
+    order_total: str | None = None
     uncertain_fields: list[str] = []
     medicines: list[ExtractedMedicineSuggestion] = []
     availability_questions: list[str] = []

@@ -104,8 +104,9 @@ async def get_transcription_and_ai_status(
 async def extract_requirements_from_transcript(
     payload: AIExtractRequestIn,
     ctx: AuthContext = Depends(require_permissions("live_call:use", "calls:create", "requests:create")),
+    db: Session = Depends(get_db),
 ) -> AIExtractResponseOut:
-    """Run local Ollama Qwen 2.5 1.5B on transcript text ONLY (never audio)."""
+    """Run hybrid deterministic + DB catalogue + optional Ollama Qwen 2.5 1.5B extraction on transcript text ONLY."""
     if ROLE_OWNER in ctx.roles:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -115,6 +116,7 @@ async def extract_requirements_from_transcript(
         extract_call_requirements,
         payload.transcript_text,
         payload.language_hint,
+        db,
     )
     return AIExtractResponseOut(**result)
 
@@ -299,12 +301,16 @@ async def websocket_live_transcription(websocket: WebSocket) -> None:
         return
 
     token = str(auth_msg["token"])
+    speaker_label = "Unknown speaker"
+    auto_translate = True
     if auth_msg.get("language"):
         language = str(auth_msg["language"])
     if auth_msg.get("sample_rate"):
         sample_rate = int(auth_msg["sample_rate"])
     if auth_msg.get("speaker_label"):
         speaker_label = str(auth_msg["speaker_label"])
+    if "auto_translate" in auth_msg:
+        auto_translate = bool(auth_msg["auto_translate"])
 
     db = SessionLocal()
     try:
@@ -327,13 +333,23 @@ async def websocket_live_transcription(websocket: WebSocket) -> None:
     finally:
         db.close()
     pcm_buffer = bytearray()
+    unconfirmed_pcm = bytearray()
     elapsed_seconds = 0.0
     segment_counter = 0
+    sarvam_overflow_warned = False
+    fw_overflow_warned = False
     send_lock = asyncio.Lock()
 
     async def _ws_send(payload_data: dict[str, Any]) -> None:
         async with send_lock:
             await websocket.send_json(payload_data)
+
+    def _append_bounded_pcm(buf: bytearray, frame: bytes) -> bool:
+        buf.extend(frame)
+        if len(buf) > MAX_BUFFER_BYTES:
+            del buf[: len(buf) - MAX_BUFFER_BYTES]
+            return True
+        return False
 
     translation_coordinator = LiveTranslationCoordinator(
         translation_service=sarvam_translation_service,
@@ -341,19 +357,35 @@ async def websocket_live_transcription(websocket: WebSocket) -> None:
     )
 
     async def _ws_send_and_schedule_translation(payload_data: dict[str, Any]) -> None:
+        nonlocal segment_counter, elapsed_seconds, sarvam_overflow_warned
         if payload_data.get("type") == "segments" and isinstance(payload_data.get("segments"), list):
             pending_jobs: list[tuple[int, str, str | None]] = []
+            max_end = elapsed_seconds
             for seg in payload_data["segments"]:
                 if not isinstance(seg, dict):
                     continue
+                seg["sequence_index"] = segment_counter
+                segment_counter += 1
+                try:
+                    max_end = max(max_end, float(seg.get("end_seconds") or 0.0))
+                except (TypeError, ValueError):
+                    pass
                 seg_text = str(seg.get("text") or "").strip()
                 seg_lang = seg.get("language") or payload_data.get("detected_language")
-                seq_idx = seg.get("sequence_index")
-                if seg_text and isinstance(seq_idx, int) and needs_english_translation(seg_text, seg_lang):
+                seq_idx = seg["sequence_index"]
+                if (
+                    auto_translate
+                    and seg_text
+                    and needs_english_translation(seg_text, seg_lang)
+                ):
                     seg.setdefault("translation_status", "pending")
                     pending_jobs.append((seq_idx, seg_text, seg_lang))
-                else:
+                elif not needs_english_translation(seg_text, seg_lang):
                     seg.setdefault("translation_status", "completed")
+            elapsed_seconds = max_end
+            if payload_data.get("provider") == "sarvam":
+                unconfirmed_pcm.clear()
+                sarvam_overflow_warned = False
             await _ws_send(payload_data)
             for seq_idx, seg_text, seg_lang in pending_jobs:
                 translation_coordinator.schedule_segment(
@@ -366,9 +398,33 @@ async def websocket_live_transcription(websocket: WebSocket) -> None:
 
     stt_status = transcription_service.get_status()
     active_provider_id = str(stt_status.get("active_provider") or "faster_whisper")
+    fallback_enabled = bool(stt_status.get("fallback_enabled", False))
+    fallback_can_run = fallback_enabled and stt_status.get("fallback_provider") == "faster_whisper"
     sarvam_session: SarvamRealtimeSession | None = None
     provider_override: str | None = None
     fallback_startup_warning: dict[str, Any] | None = None
+    failover_event = asyncio.Event()
+    sarvam_terminal_error: TranscriptionProviderError | None = None
+    mid_stream_switched = False
+
+    async def _on_sarvam_event(payload_data: dict[str, Any]) -> None:
+        nonlocal sarvam_terminal_error
+        evt_type = payload_data.get("type")
+        if evt_type == "error":
+            sarvam_terminal_error = TranscriptionProviderError(
+                provider="sarvam",
+                code=str(payload_data.get("code") or "SARVAM_UNAVAILABLE"),
+                message=str(payload_data.get("message") or "Sarvam Realtime session failed."),
+                recoverable=False,
+            )
+            if fallback_can_run and sarvam_session is not None and not sarvam_session._closing:
+                failover_event.set()
+                return
+        elif evt_type == "status" and payload_data.get("state") == "error":
+            if fallback_can_run and sarvam_session is not None and not sarvam_session._closing:
+                failover_event.set()
+                return
+        await _ws_send_and_schedule_translation(payload_data)
 
     if active_provider_id == "sarvam":
         try:
@@ -384,7 +440,7 @@ async def websocket_live_transcription(websocket: WebSocket) -> None:
                 language=language,
                 sample_rate=sample_rate,
                 speaker_label=speaker_label,
-                on_event=_ws_send_and_schedule_translation,
+                on_event=_on_sarvam_event,
             )
             await sarvam_session.start()
         except TranscriptionProviderError as exc:
@@ -392,18 +448,17 @@ async def websocket_live_transcription(websocket: WebSocket) -> None:
                 await sarvam_session.close()
                 sarvam_session = None
 
-            fallback_enabled = bool(stt_status.get("fallback_enabled", False))
-            if fallback_enabled and stt_status.get("fallback_provider") == "faster_whisper":
+            if fallback_can_run:
                 provider_override = "faster_whisper"
                 fallback_startup_warning = {
                     "type": "provider_warning",
                     "primary_provider": "sarvam",
                     "active_provider": "faster_whisper",
+                    "provider_state": "Faster-Whisper Fallback Active",
+                    "supports_streaming": False,
+                    "processing_mode": "delayed_batch",
                     "reason": exc.message,
-                    "message": (
-                        f"Primary STT provider 'sarvam' unavailable ({exc.message}); "
-                        "explicitly falling back to 'faster_whisper'."
-                    ),
+                    "message": "Sarvam unavailable — Faster-Whisper fallback active. Transcription may be delayed.",
                 }
             else:
                 await _ws_send(
@@ -427,9 +482,11 @@ async def websocket_live_transcription(websocket: WebSocket) -> None:
                 "audio_retained": False,
                 "provider": "sarvam",
                 "provider_name": stt_status.get("display_name"),
+                "provider_state": "Sarvam Active",
                 "configured": True,
                 "supports_streaming": True,
-                "fallback_enabled": stt_status.get("fallback_enabled", False),
+                "processing_mode": "realtime",
+                "fallback_enabled": fallback_enabled,
                 "fallback_provider": stt_status.get("fallback_provider"),
                 "model": stt_status.get("model_identifier"),
                 "model_used": stt_status.get("model_identifier"),
@@ -438,10 +495,36 @@ async def websocket_live_transcription(websocket: WebSocket) -> None:
                 "speaker_label": speaker_label,
             }
         )
+        should_continue_in_fallback = False
+        session_finished = False
         try:
-            while True:
-                message = await websocket.receive()
+            while not session_finished:
+                recv_task = asyncio.create_task(websocket.receive(), name="ws-client-recv")
+                fail_task = asyncio.create_task(failover_event.wait(), name="sarvam-failover-wait")
+                try:
+                    done, pending = await asyncio.wait(
+                        {recv_task, fail_task},
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                    for pending_task in pending:
+                        pending_task.cancel()
+                        with contextlib.suppress(asyncio.CancelledError, WebSocketDisconnect, Exception):
+                            await pending_task
+                except BaseException:
+                    for t in (recv_task, fail_task):
+                        if not t.done():
+                            t.cancel()
+                            with contextlib.suppress(asyncio.CancelledError, Exception):
+                                await t
+                    raise
+
+                if fail_task in done:
+                    should_continue_in_fallback = True
+                    break
+
+                message = recv_task.result()
                 if message["type"] == "websocket.disconnect":
+                    session_finished = True
                     break
 
                 if message.get("bytes") is not None:
@@ -458,6 +541,16 @@ async def websocket_live_transcription(websocket: WebSocket) -> None:
                             }
                         )
                         continue
+                    overflowed = _append_bounded_pcm(unconfirmed_pcm, raw_frame)
+                    if overflowed and not sarvam_overflow_warned:
+                        sarvam_overflow_warned = True
+                        await _ws_send(
+                            {
+                                "type": "buffer_warning",
+                                "code": "AUDIO_BUFFER_OVERFLOW",
+                                "message": "In-memory unconfirmed audio buffer reached capacity (12s); oldest audio trimmed.",
+                            }
+                        )
                     await sarvam_session.send_pcm_bytes(raw_frame)
 
                 elif message.get("text") is not None:
@@ -473,6 +566,8 @@ async def websocket_live_transcription(websocket: WebSocket) -> None:
                             language = str(cmd["language"])
                         if cmd.get("speaker_label"):
                             speaker_label = str(cmd["speaker_label"])
+                        if "auto_translate" in cmd:
+                            auto_translate = bool(cmd["auto_translate"])
                         await sarvam_session.update_config(
                             language=cmd.get("language"),
                             speaker_label=cmd.get("speaker_label"),
@@ -483,6 +578,7 @@ async def websocket_live_transcription(websocket: WebSocket) -> None:
                                 "language": language,
                                 "speaker_label": speaker_label,
                                 "sample_rate": sample_rate,
+                                "auto_translate": auto_translate,
                             }
                         )
                     elif cmd_type == "flush":
@@ -501,10 +597,12 @@ async def websocket_live_transcription(websocket: WebSocket) -> None:
                         await sarvam_session.finish()
                         await translation_coordinator.drain(timeout_seconds=3.0)
                         await _ws_send({"type": "stopped", "audio_retained": False})
+                        session_finished = True
                         break
         except WebSocketDisconnect:
-            pass
+            session_finished = True
         except Exception as exc:
+            session_finished = True
             with contextlib.suppress(Exception):
                 await _ws_send(
                     {
@@ -513,54 +611,100 @@ async def websocket_live_transcription(websocket: WebSocket) -> None:
                     }
                 )
         finally:
-            await translation_coordinator.close()
             await sarvam_session.close()
-            pcm_buffer.clear()
-        return
+            sarvam_session = None
+            if not should_continue_in_fallback:
+                await translation_coordinator.close()
+                unconfirmed_pcm.clear()
+                pcm_buffer.clear()
+
+        if not should_continue_in_fallback:
+            return
+
+        # Mid-stream transition from failed Sarvam session -> Faster-Whisper chunked fallback
+        provider_override = "faster_whisper"
+        carryover = bytes(unconfirmed_pcm)
+        unconfirmed_pcm.clear()
+        if carryover:
+            _append_bounded_pcm(pcm_buffer, carryover)
+            del carryover
+        reason_text = (
+            sarvam_terminal_error.message
+            if sarvam_terminal_error is not None
+            else "Sarvam Realtime stream became unavailable."
+        )
+        fallback_startup_warning = {
+            "type": "provider_warning",
+            "primary_provider": "sarvam",
+            "active_provider": "faster_whisper",
+            "provider_state": "Faster-Whisper Fallback Active",
+            "supports_streaming": False,
+            "processing_mode": "delayed_batch",
+            "reason": reason_text,
+            "message": "Sarvam unavailable — Faster-Whisper fallback active. Transcription may be delayed.",
+        }
 
     fw_details = stt_status.get("providers", {}).get("faster_whisper", {})
     ready_provider = provider_override or stt_status.get("active_provider")
-    await _ws_send(
-        {
-            "type": "ready",
-            "message": "Authorized in-memory transcription session active. Audio is never saved.",
-            "audio_retained": False,
-            "provider": ready_provider,
-            "provider_name": (
-                fw_details.get("display_name") if provider_override else stt_status.get("display_name")
-            ),
-            "configured": (
-                fw_details.get("configured", False)
-                if provider_override
-                else stt_status.get("configured", False)
-            ),
-            "fallback_enabled": stt_status.get("fallback_enabled", False),
-            "fallback_provider": stt_status.get("fallback_provider"),
-            "model": (
-                fw_details.get("model_identifier")
-                if provider_override
-                else (stt_status.get("model_size") or stt_status.get("model_identifier"))
-            ),
-            "model_used": (
-                fw_details.get("model_identifier") if provider_override else stt_status.get("model_identifier")
-            ),
-            "language": language,
-            "speaker_label": speaker_label,
-        }
-    )
+    mid_stream_switched = should_continue_in_fallback if provider_override == "faster_whisper" and "should_continue_in_fallback" in locals() else False
+    if not mid_stream_switched:
+        await _ws_send(
+            {
+                "type": "ready",
+                "message": "Authorized in-memory transcription session active. Audio is never saved.",
+                "audio_retained": False,
+                "provider": ready_provider,
+                "provider_name": (
+                    fw_details.get("display_name") if provider_override else stt_status.get("display_name")
+                ),
+                "provider_state": "Faster-Whisper Fallback Active"
+                if provider_override == "faster_whisper"
+                else ready_provider,
+                "configured": (
+                    fw_details.get("configured", False)
+                    if provider_override
+                    else stt_status.get("configured", False)
+                ),
+                "supports_streaming": False,
+                "processing_mode": "delayed_batch",
+                "fallback_enabled": fallback_enabled,
+                "fallback_provider": stt_status.get("fallback_provider"),
+                "model": (
+                    fw_details.get("model_identifier")
+                    if provider_override
+                    else (stt_status.get("model_size") or stt_status.get("model_identifier"))
+                ),
+                "model_used": (
+                    fw_details.get("model_identifier") if provider_override else stt_status.get("model_identifier")
+                ),
+                "language": language,
+                "speaker_label": speaker_label,
+            }
+        )
     if fallback_startup_warning is not None:
         await _ws_send(fallback_startup_warning)
+        if mid_stream_switched:
+            await _ws_send(
+                {
+                    "type": "status",
+                    "state": "listening",
+                    "provider": "faster_whisper",
+                    "provider_state": "Faster-Whisper Fallback Active",
+                    "supports_streaming": False,
+                    "processing_mode": "delayed_batch",
+                }
+            )
 
     async def _process_and_clear_buffer() -> None:
-        nonlocal elapsed_seconds, segment_counter
+        nonlocal elapsed_seconds, segment_counter, fw_overflow_warned
         if not pcm_buffer:
             return
         raw_chunk = bytes(pcm_buffer)
         pcm_buffer.clear()  # Immediately discard buffer before transcription even finishes
+        fw_overflow_warned = False
 
         chunk_duration = len(raw_chunk) / float(max(sample_rate, 1) * 2)
         chunk_offset = elapsed_seconds
-        elapsed_seconds += chunk_duration
 
         await _ws_send({"type": "status", "state": "processing"})
         try:
@@ -587,42 +731,59 @@ async def websocket_live_transcription(websocket: WebSocket) -> None:
         finally:
             del raw_chunk
 
+        elapsed_seconds = chunk_offset + chunk_duration
+
         if result.fallback_used:
             await _ws_send(
                 {
                     "type": "provider_warning",
                     "primary_provider": result.primary_provider,
                     "active_provider": result.provider,
+                    "provider_state": "Faster-Whisper Fallback Active",
+                    "supports_streaming": False,
+                    "processing_mode": "delayed_batch",
                     "reason": result.fallback_reason,
-                    "message": (
-                        f"Primary STT provider '{result.primary_provider}' failed; "
-                        f"explicitly falling back to '{result.provider}' ({result.fallback_reason})."
-                    ),
+                    "message": "Sarvam unavailable — Faster-Whisper fallback active. Transcription may be delayed.",
                 }
             )
 
-        segments_payload, segment_counter = TranscriptNormalizer.to_ws_segments_payload(
+        segments_payload, next_counter = TranscriptNormalizer.to_ws_segments_payload(
             result,
             starting_sequence_index=segment_counter,
         )
-
-        await _ws_send_and_schedule_translation(
+        # Keep sequence continuity cleanly inside _ws_send_and_schedule_translation
+        if segments_payload:
+            await _ws_send_and_schedule_translation(
+                {
+                    "type": "segments",
+                    "segments": segments_payload,
+                    "provider": result.provider,
+                    "model_used": result.model_used,
+                    "fallback_used": result.fallback_used or (provider_override == "faster_whisper"),
+                    "primary_provider": result.primary_provider or ("sarvam" if provider_override else None),
+                    "fallback_reason": result.fallback_reason,
+                    "detected_language": result.language,
+                    "language_probability": result.language_probability,
+                    "processing_seconds": result.processing_seconds,
+                    "skipped_silence": result.skipped_silence,
+                    "audio_retained": False,
+                }
+            )
+            _ = next_counter
+        await _ws_send(
             {
-                "type": "segments",
-                "segments": segments_payload,
-                "provider": result.provider,
-                "model_used": result.model_used,
-                "fallback_used": result.fallback_used,
-                "primary_provider": result.primary_provider,
-                "fallback_reason": result.fallback_reason,
-                "detected_language": result.language,
-                "language_probability": result.language_probability,
-                "processing_seconds": result.processing_seconds,
-                "skipped_silence": result.skipped_silence,
-                "audio_retained": False,
+                "type": "status",
+                "state": "listening",
+                "provider": ready_provider,
+                "provider_state": "Faster-Whisper Fallback Active"
+                if provider_override == "faster_whisper"
+                else ready_provider,
+                "supports_streaming": False,
             }
         )
-        await _ws_send({"type": "status", "state": "listening"})
+
+    if mid_stream_switched and len(pcm_buffer) >= CHUNK_THRESHOLD_BYTES:
+        await _process_and_clear_buffer()
 
     try:
         while True:
@@ -644,9 +805,16 @@ async def websocket_live_transcription(websocket: WebSocket) -> None:
                         }
                     )
                     continue
-                pcm_buffer.extend(raw_frame)
-                if len(pcm_buffer) > MAX_BUFFER_BYTES:
-                    del pcm_buffer[: len(pcm_buffer) - MAX_BUFFER_BYTES]
+                overflowed = _append_bounded_pcm(pcm_buffer, raw_frame)
+                if overflowed and not fw_overflow_warned:
+                    fw_overflow_warned = True
+                    await _ws_send(
+                        {
+                            "type": "buffer_warning",
+                            "code": "AUDIO_BUFFER_OVERFLOW",
+                            "message": "In-memory audio buffer capacity reached (12s); oldest buffered audio trimmed.",
+                        }
+                    )
                 if len(pcm_buffer) >= CHUNK_THRESHOLD_BYTES:
                     await _process_and_clear_buffer()
 
@@ -665,12 +833,15 @@ async def websocket_live_transcription(websocket: WebSocket) -> None:
                         speaker_label = str(cmd["speaker_label"])
                     if cmd.get("sample_rate"):
                         sample_rate = int(cmd["sample_rate"])
+                    if "auto_translate" in cmd:
+                        auto_translate = bool(cmd["auto_translate"])
                     await _ws_send(
                         {
                             "type": "config_updated",
                             "language": language,
                             "speaker_label": speaker_label,
                             "sample_rate": sample_rate,
+                            "auto_translate": auto_translate,
                         }
                     )
                 elif cmd_type == "flush":
@@ -700,4 +871,5 @@ async def websocket_live_transcription(websocket: WebSocket) -> None:
     finally:
         # Guaranteed immediate in-memory buffer disposal
         await translation_coordinator.close()
+        unconfirmed_pcm.clear()
         pcm_buffer.clear()

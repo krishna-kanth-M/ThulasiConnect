@@ -134,14 +134,14 @@ export function ZonesPage() {
             const zBranches = (branchPerf?.branches || []).filter((b) => b.zone_id === z.id);
             return (
               <Card key={z.id} className="overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DBE2EF] bg-[#F9F7F7] px-5 py-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F4F7FB] px-5 py-3.5">
                   <div className="flex items-center gap-2.5">
-                    <MapPin className="h-5 w-5 text-[#3F72AF]" />
+                    <MapPin className="h-5 w-5 text-[#1D4ED8]" />
                     <div>
-                      <h2 className="text-sm font-bold text-[#112D4E]">
-                        {z.name} <span className="font-mono text-xs text-[#112D4E]/55">({z.code})</span>
+                      <h2 className="text-sm font-bold text-[#172B4D]">
+                        {z.name} <span className="font-mono text-xs text-[#172B4D]/55">({z.code})</span>
                       </h2>
-                      <p className="text-xs text-[#112D4E]/65">
+                      <p className="text-xs text-[#172B4D]/65">
                         Zonal Manager: <strong>{z.zonal_manager_name || 'Unassigned'}</strong> • {z.region_description || 'No description'}
                       </p>
                     </div>
@@ -168,11 +168,11 @@ export function ZonesPage() {
                 </div>
 
                 {zBranches.length === 0 ? (
-                  <div className="p-4 text-xs text-[#112D4E]/60">No branches mapped to this zone yet.</div>
+                  <div className="p-4 text-xs text-[#172B4D]/60">No branches mapped to this zone yet.</div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
-                      <thead className="text-xs uppercase text-[#112D4E]/60 border-b border-[#DBE2EF]">
+                      <thead className="text-xs uppercase text-[#172B4D]/60 border-b border-[#E2E8F0]">
                         <tr>
                           <th className="px-4 py-2.5">Branch</th>
                           <th className="px-4 py-2.5">Registered Calls</th>
@@ -182,11 +182,11 @@ export function ZonesPage() {
                           <th className="px-4 py-2.5">Open Escalations</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#DBE2EF]">
+                      <tbody className="divide-y divide-[#E2E8F0]">
                         {zBranches.map((b) => (
                           <tr key={b.branch_id}>
                             <td className="px-4 py-2.5 font-medium">
-                              {b.branch_name} <span className="text-xs text-[#112D4E]/55">({b.city})</span>
+                              {b.branch_name} <span className="text-xs text-[#172B4D]/55">({b.city})</span>
                             </td>
                             <td className="px-4 py-2.5">{b.registered_calls}</td>
                             <td className="px-4 py-2.5">{b.pending_requests}</td>
@@ -262,7 +262,7 @@ export function ZonesPage() {
             <label className="mb-1 block text-xs font-semibold">Region Description</label>
             <textarea rows={2} value={desc} onChange={(e) => setDesc(e.target.value)} className={inputClass} />
           </div>
-          <label className="flex items-center gap-2 text-xs font-medium text-[#112D4E]">
+          <label className="flex items-center gap-2 text-xs font-medium text-[#172B4D]">
             <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
             Zone is active
           </label>

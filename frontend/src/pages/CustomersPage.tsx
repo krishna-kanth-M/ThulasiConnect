@@ -127,7 +127,7 @@ export function CustomersPage() {
       <Card className="p-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="relative">
-            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#112D4E]/45" />
+            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#172B4D]/45" />
             <input
               type="text"
               value={search}
@@ -162,7 +162,7 @@ export function CustomersPage() {
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#F9F7F7] text-xs uppercase text-[#112D4E]/65">
+              <thead className="bg-[#F4F7FB] text-xs uppercase text-[#172B4D]/65">
                 <tr>
                   <th className="px-4 py-3">Customer</th>
                   <th className="px-4 py-3">Phone Number</th>
@@ -173,12 +173,12 @@ export function CustomersPage() {
                   {canWrite && <th className="px-4 py-3 text-right">Action</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#DBE2EF]">
+              <tbody className="divide-y divide-[#E2E8F0]">
                 {customers.map((c) => (
-                  <tr key={c.id} className="hover:bg-[#F9F7F7]/70">
-                    <td className="px-4 py-3 font-semibold text-[#112D4E]">
+                  <tr key={c.id} className="hover:bg-[#F4F7FB]/70">
+                    <td className="px-4 py-3 font-semibold text-[#172B4D]">
                       <div className="flex items-center gap-2">
-                        <UserRound className="h-4 w-4 text-[#3F72AF]" />
+                        <UserRound className="h-4 w-4 text-[#1D4ED8]" />
                         <span>{c.full_name}</span>
                       </div>
                     </td>
@@ -190,7 +190,7 @@ export function CustomersPage() {
                       <Badge tone="blue">{c.preferred_language}</Badge>
                     </td>
                     <td className="px-4 py-3 text-xs font-semibold">{c.call_count}</td>
-                    <td className="px-4 py-3 text-xs text-[#112D4E]/75 max-w-xs truncate">{c.notes || '—'}</td>
+                    <td className="px-4 py-3 text-xs text-[#172B4D]/75 max-w-xs truncate">{c.notes || '—'}</td>
                     {canWrite && (
                       <td className="px-4 py-3 text-right">
                         <Button size="sm" variant="outline" onClick={() => openEdit(c)}>

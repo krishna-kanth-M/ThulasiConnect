@@ -20,6 +20,7 @@ from app.models.operations import (
 )
 from app.models.organization import Branch, Zone
 from app.models.requests import (
+    MedicineCatalogItem,
     MedicineRequest,
     MedicineRequestItem,
     RequestStatusHistory,
@@ -46,6 +47,7 @@ __all__ = [
     "Escalation",
     "FollowUp",
     "IntegrationConfig",
+    "MedicineCatalogItem",
     "MedicineRequest",
     "MedicineRequestItem",
     "Notification",

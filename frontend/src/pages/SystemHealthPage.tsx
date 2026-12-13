@@ -68,21 +68,21 @@ function statusTone(status: HealthComponent['status']): 'green' | 'amber' | 'red
 function componentIcon(key: string) {
   switch (key) {
     case 'backend':
-      return <Server className="h-4 w-4 text-[#3F72AF]" />;
+      return <Server className="h-4 w-4 text-[#1D4ED8]" />;
     case 'database':
-      return <Database className="h-4 w-4 text-[#3F72AF]" />;
+      return <Database className="h-4 w-4 text-[#1D4ED8]" />;
     case 'ollama':
     case 'ai_model':
-      return <Cpu className="h-4 w-4 text-[#3F72AF]" />;
+      return <Cpu className="h-4 w-4 text-[#1D4ED8]" />;
     case 'speech_to_text':
     case 'faster_whisper':
-      return <Mic className="h-4 w-4 text-[#3F72AF]" />;
+      return <Mic className="h-4 w-4 text-[#1D4ED8]" />;
     case 'websocket':
-      return <Wifi className="h-4 w-4 text-[#3F72AF]" />;
+      return <Wifi className="h-4 w-4 text-[#1D4ED8]" />;
     case 'telephony':
-      return <PhoneCall className="h-4 w-4 text-[#3F72AF]" />;
+      return <PhoneCall className="h-4 w-4 text-[#1D4ED8]" />;
     default:
-      return <Activity className="h-4 w-4 text-[#3F72AF]" />;
+      return <Activity className="h-4 w-4 text-[#1D4ED8]" />;
   }
 }
 
@@ -179,7 +179,7 @@ export function SystemHealthPage() {
               label="Disconnected / Unset"
               value={data.summary.disconnected_or_not_configured}
               sublabel="Stopped or unconfigured"
-              icon={<HeartPulse className="h-5 w-5 text-[#3F72AF]" />}
+              icon={<HeartPulse className="h-5 w-5 text-[#1D4ED8]" />}
             />
             <StatCard
               label="Failed Probes"
@@ -190,14 +190,14 @@ export function SystemHealthPage() {
             />
           </div>
 
-          <Card className="border-l-4 border-l-[#3F72AF] p-4">
+          <Card className="border-l-4 border-l-[#3B82F6] p-4">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-              <div className="text-xs text-[#112D4E]/80">
-                <span className="font-semibold text-[#112D4E]">Live Verification Policy:</span> Every card below
+              <div className="text-xs text-[#172B4D]/80">
+                <span className="font-semibold text-[#172B4D]">Live Verification Policy:</span> Every card below
                 reflects a live backend probe executed on request. No secrets, passwords, API keys, tokens, or
                 database connection strings are transmitted or displayed.
               </div>
-              <div className="text-xs font-medium text-[#112D4E]/65 whitespace-nowrap">
+              <div className="text-xs font-medium text-[#172B4D]/65 whitespace-nowrap">
                 Last Checked: {formatTimestamp(data.checked_at)}
               </div>
             </div>
@@ -209,15 +209,15 @@ export function SystemHealthPage() {
                 <div>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F9F7F7] border border-[#DBE2EF]">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F4F7FB] border border-[#E2E8F0]">
                         {componentIcon(comp.key)}
                       </div>
                       <div>
-                        <h2 className="text-sm font-semibold text-[#112D4E]">{comp.name}</h2>
-                        <div className="text-xs text-[#112D4E]/65">
-                          Connection: <span className="font-medium text-[#112D4E]">{comp.connection}</span>
+                        <h2 className="text-sm font-semibold text-[#172B4D]">{comp.name}</h2>
+                        <div className="text-xs text-[#172B4D]/65">
+                          Connection: <span className="font-medium text-[#172B4D]">{comp.connection}</span>
                           {comp.latency_ms !== null && (
-                            <span className="ml-2 text-[#112D4E]/60">({comp.latency_ms} ms)</span>
+                            <span className="ml-2 text-[#172B4D]/60">({comp.latency_ms} ms)</span>
                           )}
                         </div>
                       </div>
@@ -233,20 +233,20 @@ export function SystemHealthPage() {
                   )}
 
                   {Object.keys(comp.details).length > 0 && (
-                    <dl className="mt-4 grid grid-cols-1 gap-x-4 gap-y-2 border-t border-[#DBE2EF]/80 pt-3 text-xs sm:grid-cols-2">
+                    <dl className="mt-4 grid grid-cols-1 gap-x-4 gap-y-2 border-t border-[#E2E8F0]/80 pt-3 text-xs sm:grid-cols-2">
                       {Object.entries(comp.details).map(([k, v]) => (
                         <div key={k} className="flex flex-col">
-                          <dt className="text-[11px] font-medium uppercase tracking-wide text-[#112D4E]/55">
+                          <dt className="text-[11px] font-medium uppercase tracking-wide text-[#172B4D]/55">
                             {k.replace(/_/g, ' ')}
                           </dt>
-                          <dd className="mt-0.5 font-medium text-[#112D4E] break-words">{formatDetailValue(v)}</dd>
+                          <dd className="mt-0.5 font-medium text-[#172B4D] break-words">{formatDetailValue(v)}</dd>
                         </div>
                       ))}
                     </dl>
                   )}
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#DBE2EF]/80 pt-3 text-[11px] text-[#112D4E]/60">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0]/80 pt-3 text-[11px] text-[#172B4D]/60">
                   <span>Last Successful Check: {formatTimestamp(comp.last_successful_check)}</span>
                   <span>Probed: {formatTimestamp(comp.checked_at)}</span>
                 </div>

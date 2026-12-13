@@ -57,11 +57,11 @@ export function MicrophoneControlPanel({
 
     const { width, height } = canvas;
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#F6F8FB';
+    ctx.fillStyle = '#F4F7FB';
     ctx.fillRect(0, 0, width, height);
 
     // Center baseline
-    ctx.strokeStyle = '#DCE4EF';
+    ctx.strokeStyle = '#E2E8F0';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, height / 2);
@@ -70,7 +70,7 @@ export function MicrophoneControlPanel({
 
     if (mode === 'idle') return;
 
-    ctx.strokeStyle = mode === 'testing' ? '#2F6BBA' : '#16845B';
+    ctx.strokeStyle = mode === 'testing' ? '#3B82F6' : '#16A34A';
     ctx.lineWidth = 2;
     ctx.beginPath();
 
@@ -93,7 +93,7 @@ export function MicrophoneControlPanel({
   const selectedOption = devices.find((d) => d.deviceId === selectedDeviceId);
 
   return (
-    <div className="space-y-3 rounded-xl border border-[#E4E9F0] bg-[#F6F8FB] p-3.5 text-xs">
+    <div className="space-y-3 rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] p-3.5 text-xs">
       {/* Status Banner */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -115,7 +115,7 @@ export function MicrophoneControlPanel({
               Microphone Idle
             </Badge>
           )}
-          <span className="text-[11px] text-[#667085]">
+          <span className="text-[11px] text-[#64748B]">
             Permission: <strong className="uppercase text-[#172B4D]">{permissionState}</strong>
           </span>
         </div>
@@ -174,7 +174,7 @@ export function MicrophoneControlPanel({
             <button
               type="button"
               onClick={onRefreshDevices}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2F6BBA] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1D4ED8] hover:underline cursor-pointer"
             >
               <RefreshCw className="h-3 w-3" />
               Refresh
@@ -197,7 +197,7 @@ export function MicrophoneControlPanel({
             )}
           </select>
           {selectedOption && (
-            <p className="mt-1 truncate text-[10px] text-[#667085]">
+            <p className="mt-1 truncate text-[10px] text-[#64748B]">
               Active label in memory only: {selectedOption.label}
             </p>
           )}
@@ -219,22 +219,22 @@ export function MicrophoneControlPanel({
               </option>
             ))}
           </select>
-          <p className="mt-1 flex items-center gap-1 text-[10px] text-[#667085]">
-            <ShieldCheck className="h-3 w-3 text-[#16845B]" />
+          <p className="mt-1 flex items-center gap-1 text-[10px] text-[#64748B]">
+            <ShieldCheck className="h-3 w-3 text-[#16A34A]" />
             OS device names stay transient; only your selected category can save.
           </p>
         </div>
       </div>
 
       {/* On-Device RMS Volume Meter & Animated Waveform Canvas */}
-      <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#E4E9F0] bg-white p-3 sm:grid-cols-12">
+      <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#E2E8F0] bg-white p-3 sm:grid-cols-12">
         <div className="sm:col-span-5 flex flex-col justify-center">
           <div className="mb-1.5 flex items-center justify-between text-[11px]">
             <span className="inline-flex items-center gap-1 font-semibold text-[#172B4D]">
-              <Volume2 className="h-3.5 w-3.5 text-[#2F6BBA]" />
+              <Volume2 className="h-3.5 w-3.5 text-[#1D4ED8]" />
               Input Volume (RMS)
             </span>
-            <span className="font-mono font-semibold text-[#17365D]">{rmsPct}%</span>
+            <span className="font-mono font-semibold text-[#173B67]">{rmsPct}%</span>
           </div>
           <div
             role="progressbar"
@@ -242,16 +242,16 @@ export function MicrophoneControlPanel({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={rmsPct}
-            className="h-2.5 w-full overflow-hidden rounded-full bg-[#EAF1F8]"
+            className="h-2.5 w-full overflow-hidden rounded-full bg-[#EFF6FF]"
           >
             <div
               className={`h-full transition-all duration-75 ${
-                rmsPct > 80 ? 'bg-[#C58A20]' : mode === 'streaming' ? 'bg-[#16845B]' : 'bg-[#2F6BBA]'
+                rmsPct > 80 ? 'bg-[#D97706]' : mode === 'streaming' ? 'bg-[#16A34A]' : 'bg-[#3B82F6]'
               }`}
               style={{ width: `${Math.max(mode === 'idle' ? 0 : 4, rmsPct)}%` }}
             />
           </div>
-          <div className="mt-1.5 text-[10px] text-[#667085]">
+          <div className="mt-1.5 text-[10px] text-[#64748B]">
             {mode === 'testing'
               ? 'Local browser AudioContext + AnalyserNode check active (zero WebSocket traffic).'
               : mode === 'streaming'
@@ -266,7 +266,7 @@ export function MicrophoneControlPanel({
             width={360}
             height={56}
             aria-label="Microphone Waveform Preview"
-            className="h-14 w-full rounded-md border border-[#E4E9F0] bg-[#F6F8FB]"
+            className="h-14 w-full rounded-md border border-[#E2E8F0] bg-[#F4F7FB]"
           />
         </div>
       </div>
