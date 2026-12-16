@@ -277,3 +277,130 @@ def calculate_catalog_order_pricing(
         resolved_count=resolved_count,
         unresolved_count=unresolved_count,
     )
+
+
+@router.get("/cdci/search")
+def search_cdci_catalog(
+    q: str = Query(..., min_length=1, max_length=120),
+    limit: int = Query(default=20, ge=1, le=50),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permissions("requests:read_own", "requests:read_branch", "requests:read_org")),
+):
+    """Search the 188k+ CDCI reference catalogue by brand, generic, product, or CDCI ID."""
+    from sqlalchemy import or_
+    from app.models.cdci import CdciBrand, CdciDrugForm, CdciGeneric, CdciProduct, CdciSupplier
+
+    pattern = f"%{q.strip()}%"
+    rows = (
+        db.query(CdciBrand, CdciGeneric, CdciProduct, CdciSupplier, CdciDrugForm)
+        .outerjoin(CdciGeneric, CdciBrand.generic_id == CdciGeneric.id)
+        .outerjoin(CdciProduct, CdciBrand.product_id == CdciProduct.id)
+        .outerjoin(CdciSupplier, CdciBrand.supplier_id == CdciSupplier.id)
+        .outerjoin(CdciDrugForm, CdciGeneric.dose_form_id == CdciDrugForm.id)
+        .filter(
+            or_(
+                CdciBrand.brand_name.ilike(pattern),
+                CdciGeneric.generic_name.ilike(pattern),
+                CdciProduct.product_name.ilike(pattern),
+                CdciBrand.id == q.strip(),
+                CdciGeneric.id == q.strip(),
+            )
+        )
+        .limit(limit)
+        .all()
+    )
+    return {
+        "query": q.strip(),
+        "count": len(rows),
+        "items": [
+            {
+                "cdci_brand_id": b.id,
+                "brand_name": b.brand_name,
+                "cdci_generic_id": g.id if g else None,
+                "generic_name": g.generic_name if g else None,
+                "product_name": p.product_name if p else None,
+                "supplier_name": s.supplier_name if s else None,
+                "dose_form": df.dose_form if df else None,
+                "rx_requirement": g.rx_requirement if g else "unverified",
+                "regulatory_schedule": g.regulatory_schedule if g else None,
+                "verification_status": g.verification_status if g else "unverified",
+            }
+            for b, g, p, s, df in rows
+        ],
+    }
+
+
+@router.get("/cdci/stats")
+def get_cdci_stats(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permissions("requests:read_own", "requests:read_branch", "requests:read_org")),
+):
+    """Return exact counts of all 7 CDCI masters and prescription classification breakdown."""
+    from sqlalchemy import func
+    from app.models.cdci import (
+        CdciBrand,
+        CdciDrugForm,
+        CdciGeneric,
+        CdciProduct,
+        CdciRoute,
+        CdciSubstance,
+        CdciSupplier,
+    )
+
+    rx_rows = db.query(CdciGeneric.rx_requirement, func.count(CdciGeneric.id)).group_by(CdciGeneric.rx_requirement).all()
+    return {
+        "masters": {
+            "brands": db.query(func.count(CdciBrand.id)).scalar() or 0,
+            "generics": db.query(func.count(CdciGeneric.id)).scalar() or 0,
+            "products": db.query(func.count(CdciProduct.id)).scalar() or 0,
+            "substances": db.query(func.count(CdciSubstance.id)).scalar() or 0,
+            "suppliers": db.query(func.count(CdciSupplier.id)).scalar() or 0,
+            "drug_forms": db.query(func.count(CdciDrugForm.id)).scalar() or 0,
+            "routes": db.query(func.count(CdciRoute.id)).scalar() or 0,
+        },
+        "rx_classification": {k: v for k, v in rx_rows},
+    }
+
+
+@router.patch("/cdci/generics/{generic_id}/classification")
+def update_generic_rx_classification(
+    generic_id: str,
+    rx_requirement: str = Query(..., pattern="^(non_prescription|prescription_required|special_control|unverified)$"),
+    regulatory_schedule: str | None = Query(default=None, max_length=64),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("requests:update_own", "requests:update_branch", "requests:read_org")),
+):
+    """Verify or update a CDCI generic's prescription classification with audit logging."""
+    from datetime import datetime, timezone
+    from app.models.cdci import CdciGeneric
+    from app.models.workflow import AuditLog
+
+    generic = db.query(CdciGeneric).filter(CdciGeneric.id == generic_id).first()
+    if not generic:
+        raise HTTPException(status_code=404, detail="CDCI generic not found")
+
+    prev = generic.rx_requirement
+    generic.rx_requirement = rx_requirement
+    generic.regulatory_schedule = regulatory_schedule
+    generic.verification_status = "verified" if rx_requirement != "unverified" else "unverified"
+    generic.verified_by_user_id = current_user.id
+    generic.verified_at = datetime.now(timezone.utc)
+    generic.classification_source = "pharmacist_verified"
+
+    db.add(
+        AuditLog(
+            actor_user_id=current_user.id,
+            action="cdci_rx_classification_updated",
+            entity_type="cdci_generic",
+            entity_id=generic.id,
+            details=f"{prev} -> {rx_requirement} ({regulatory_schedule or 'none'})",
+        )
+    )
+    db.commit()
+    return {
+        "id": generic.id,
+        "generic_name": generic.generic_name,
+        "rx_requirement": generic.rx_requirement,
+        "regulatory_schedule": generic.regulatory_schedule,
+        "verification_status": generic.verification_status,
+    }

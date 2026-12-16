@@ -1,5 +1,15 @@
 """Export all SQLAlchemy models so Alembic autogenerate discovers every table."""
 
+from app.models.cdci import (
+    CdciBrand,
+    CdciDrugForm,
+    CdciGeneric,
+    CdciImportBatch,
+    CdciProduct,
+    CdciRoute,
+    CdciSubstance,
+    CdciSupplier,
+)
 from app.models.identity import (
     Employee,
     PasswordResetToken,
