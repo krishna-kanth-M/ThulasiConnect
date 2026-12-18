@@ -157,3 +157,4 @@ To prevent a record in Organisation A from ever referencing a parent record in O
 2. **Stage 2:** Auth/JWT `organization_id` context + SQLAlchemy service/endpoint tenant filtering.
 3. **Stage 3:** WebSocket, background scheduler, reports, and CSV export isolation.
 4. **Stage 4:** PostgreSQL RLS (`FORCE ROW LEVEL SECURITY`, `thulasi_app` role, `set_config(..., true)`) + full security test suite.
+ru

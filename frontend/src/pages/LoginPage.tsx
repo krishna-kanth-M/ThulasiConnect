@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Activity, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react';
+import { KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../features/authentication/AuthContext';
 import { apiRequest, ApiError } from '../services/api';
 import { Button, Card, ErrorBanner, inputClass, useToast } from '../components/ui';
@@ -99,55 +99,64 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F4F7FB]">
+    <div className="flex min-h-screen bg-[#F5F7F5]">
       {/* Brand Information Column */}
-      <div className="hidden w-5/12 flex-col justify-between bg-[#173B67] p-10 text-white lg:flex">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1D4ED8] text-white shadow-xs">
-            <Activity className="h-5 w-5" />
+      <div className="hidden w-5/12 flex-col justify-between bg-gradient-to-br from-[#087F3D] via-[#075C32] to-[#103D28] p-10 text-white lg:flex">
+        <div className="space-y-2.5">
+          <div className="inline-block rounded-2xl bg-[#FFF000] px-4 py-2.5 shadow-md">
+            <img
+              src="/brand/thulasi-pharmacy-header-logo.jpg"
+              alt="THULASI PHARMACY"
+              className="h-14 w-auto object-contain select-none"
+              draggable={false}
+            />
           </div>
-          <div>
-            <div className="text-lg font-bold">ThulasiConnect</div>
-            <div className="text-xs text-[#EFF6FF]/80">Pharmacy Operations Platform</div>
+          <div className="text-sm font-semibold tracking-wide text-[#FFF000]">
+            Pharmacy Operations &amp; AI CRM
           </div>
         </div>
 
         <div className="space-y-4">
-          <h1 className="text-3xl font-bold leading-tight">
-            Accountable Call Management & Pharmacy Operations.
+          <span className="inline-flex items-center rounded-full bg-[#FFF000]/15 px-3 py-1 text-xs font-semibold text-[#FFF000] ring-1 ring-[#FFF000]/35">
+            AI-Powered Pharmacy Desk
+          </span>
+          <h1 className="text-3xl font-bold leading-tight text-white">
+            Accountable Call Management &amp; Pharmacy Operations.
           </h1>
-          <p className="text-sm leading-relaxed text-[#EFF6FF]/85">
+          <p className="text-sm leading-relaxed text-[#E8F5E9]/90">
             Track customer medicine enquiries from call intake to verified collection with in-memory
             transcription, structured request tracking, callback reminders, and direct manager escalations.
           </p>
-          <div className="rounded-xl border border-white/15 bg-white/8 p-4 text-xs text-[#EFF6FF]">
-            <div className="flex items-center gap-2 font-semibold text-white">
-              <ShieldCheck className="h-4 w-4 text-[#EFF6FF]" />
+          <div className="rounded-xl border border-[#FFF000]/30 bg-white/10 p-4 text-xs text-white backdrop-blur-xs">
+            <div className="flex items-center gap-2 font-semibold text-[#FFF000]">
+              <ShieldCheck className="h-4 w-4 text-[#FFF000]" />
               <span>Zero-Audio Storage Compliance</span>
             </div>
-            <p className="mt-1.5 leading-relaxed text-[#EFF6FF]/80">
-              ThulasiConnect never records or stores telephone audio on disk. Live speech is streamed locally in RAM and
-              discarded immediately after text extraction.
+            <p className="mt-1.5 leading-relaxed text-[#E8F5E9]/90">
+              Thulasi Pharmacy never records or stores telephone audio on disk. Live speech is streamed locally in RAM
+              and discarded immediately after text extraction.
             </p>
           </div>
         </div>
 
-        <div className="text-xs text-[#EFF6FF]/60">
-          Role-Based Access Control • PostgreSQL 16 • Branch-Isolated Operations • Transcript-Only Privacy
+        <div className="text-xs text-[#E8F5E9]/70">
+          Role-Based Access Control • PostgreSQL • Branch-Isolated Operations • Transcript-Only Privacy
         </div>
       </div>
 
       {/* Authentication Form Column */}
       <div className="flex flex-1 items-center justify-center p-6">
         <div className="w-full max-w-md">
-          <div className="mb-6 flex items-center gap-2.5 lg:hidden">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#173B67] text-white">
-              <Activity className="h-5 w-5" />
+          <div className="mb-6 flex flex-col items-start gap-1.5 lg:hidden">
+            <div className="inline-block rounded-xl bg-[#FFF000] px-3 py-1.5 shadow-sm">
+              <img
+                src="/brand/thulasi-pharmacy-header-logo.jpg"
+                alt="THULASI PHARMACY"
+                className="h-10 w-auto object-contain select-none"
+                draggable={false}
+              />
             </div>
-            <div>
-              <div className="font-bold text-[#172B4D]">ThulasiConnect</div>
-              <div className="text-xs text-[#64748B]">Pharmacy Operations</div>
-            </div>
+            <div className="text-xs font-semibold text-[#075C32]">Pharmacy Operations &amp; AI CRM</div>
           </div>
 
           <Card className="p-6 sm:p-8">

@@ -12,14 +12,14 @@ export function Button({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const base =
-    'inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]/40 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
+    'inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#087F3D]/40 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
   const variants = {
-    primary: 'bg-[#1D4ED8] text-white shadow-sm hover:bg-blue-800 active:bg-[#173B67]',
-    secondary: 'border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100',
-    outline: 'border border-[#E2E8F0] bg-white text-[#172B4D] hover:border-[#3B82F6]/40 hover:bg-[#F4F7FB]',
-    danger: 'bg-[#DC2626] text-white shadow-sm hover:bg-red-700',
-    ghost: 'text-[#172B4D] hover:bg-[#E2E8F0]/50',
-    ai: 'border border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100',
+    primary: 'bg-[#FFF000] text-[#075C32] shadow-sm hover:bg-[#FFE94A] active:bg-[#F5DF00]',
+    secondary: 'border border-[#087F3D]/25 bg-[#F0F8F0] text-[#075C32] hover:bg-[#E8F5E9]',
+    outline: 'border border-[#DCE7DD] bg-white text-[#17251C] hover:border-[#087F3D]/40 hover:bg-[#F0F8F0]',
+    danger: 'bg-[#D62828] text-white shadow-sm hover:bg-[#B91C1C]',
+    ghost: 'text-[#17251C] hover:bg-[#E8F5E9]/70',
+    ai: 'border border-[#087F3D]/30 bg-[#E8F5E9] text-[#075C32] hover:bg-[#D1FAE5]',
   };
   const sizes = {
     sm: 'px-3 py-1.5 text-xs',
@@ -100,46 +100,46 @@ export function StatCard({
 }) {
   const toneStyles = {
     default: {
-      card: 'border-[#087F5B]/30 bg-gradient-to-br from-[#087F5B] via-[#16A36A] to-[#20C997] text-white',
+      card: 'border-[#075C32]/30 bg-gradient-to-br from-[#087F3D] to-[#075C32] text-white',
       label: 'text-white/85',
       value: 'text-white',
       sublabel: 'text-white/85',
       icon: 'bg-white/20 text-white ring-1 ring-white/30',
     },
     accent: {
-      card: 'border-[#2563EB]/30 bg-gradient-to-br from-[#2563EB] via-[#3985F7] to-[#60A5FA] text-white',
-      label: 'text-white/90',
-      value: 'text-white',
-      sublabel: 'text-white/85',
-      icon: 'bg-white/20 text-white ring-1 ring-white/30',
+      card: 'border-[#FFE94A] bg-gradient-to-br from-[#FFF000] to-[#FFE94A] text-[#075C32]',
+      label: 'text-[#075C32]/85',
+      value: 'text-[#075C32]',
+      sublabel: 'text-[#17251C]/80',
+      icon: 'bg-[#075C32]/12 text-[#075C32] ring-1 ring-[#075C32]/20',
     },
     warning: {
-      card: 'border-[#F59E0B]/40 bg-gradient-to-br from-[#FFF0C2] via-[#FDE68A] to-[#FBBF24] text-[#451A03]',
-      label: 'text-[#78350F]',
-      value: 'text-[#451A03]',
-      sublabel: 'text-[#78350F]',
-      icon: 'bg-[#F59E0B]/20 text-[#92400E] ring-1 ring-[#D97706]/30',
+      card: 'border-[#F59E0B]/40 bg-gradient-to-br from-[#FFFDE7] to-[#FEF08A] text-[#17251C]',
+      label: 'text-[#075C32]',
+      value: 'text-[#17251C]',
+      sublabel: 'text-[#64736A]',
+      icon: 'bg-[#FFF000] text-[#075C32] ring-1 ring-[#075C32]/20',
     },
     danger: {
-      card: 'border-[#EC4899]/30 bg-gradient-to-br from-[#EC4899] via-[#F0789B] to-[#FB7185] text-white',
+      card: 'border-[#D62828]/30 bg-gradient-to-br from-[#D62828] to-[#B91C1C] text-white',
       label: 'text-white/90',
       value: 'text-white',
       sublabel: 'text-white/85',
       icon: 'bg-white/20 text-white ring-1 ring-white/30',
     },
     success: {
-      card: 'border-[#087F5B]/30 bg-gradient-to-br from-[#087F5B] via-[#16A36A] to-[#20C997] text-white',
+      card: 'border-[#075C32]/30 bg-gradient-to-br from-[#087F3D] to-[#103D28] text-white',
       label: 'text-white/90',
       value: 'text-white',
       sublabel: 'text-white/85',
-      icon: 'bg-white/20 text-white ring-1 ring-white/30',
+      icon: 'bg-white/20 text-[#FFF000] ring-1 ring-white/30',
     },
     purple: {
-      card: 'border-[#7357E8]/30 bg-gradient-to-br from-[#7357E8] via-[#8B5CF6] to-[#A78BFA] text-white',
+      card: 'border-[#087F3D]/30 bg-gradient-to-br from-[#103D28] to-[#087F3D] text-white',
       label: 'text-white/90',
       value: 'text-white',
       sublabel: 'text-white/85',
-      icon: 'bg-white/20 text-white ring-1 ring-white/30',
+      icon: 'bg-[#FFF000] text-[#075C32] ring-1 ring-white/30',
     },
   }[tone];
   return (

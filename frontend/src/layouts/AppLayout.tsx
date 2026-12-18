@@ -23,7 +23,6 @@ import {
 import { clsx } from 'clsx';
 import { useAuth } from '../features/authentication/AuthContext';
 import { apiRequest } from '../services/api';
-import { ThulasiAiBot, ThulasiLogo } from '../components/design-system';
 
 interface NavItem {
   to: string;
@@ -195,62 +194,69 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-screen flex-col text-[#182B25]">
-      {/* Sticky Top Header + Horizontal Tab Bar */}
-      <header className="sticky top-0 z-40 border-b border-[#E5EAE7]/80 bg-white/85 backdrop-blur-md shadow-xs">
-        <div className="mx-auto flex h-14 w-full max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
-          {/* Brand + Mobile Nav Trigger */}
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="inline-flex items-center justify-center rounded-lg border border-[#E5EAE7] p-1.5 text-[#182B25] hover:bg-[#F4F7F5] md:hidden cursor-pointer"
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              aria-expanded={mobileMenuOpen}
-            >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
-            <Link to="/" className="flex items-center gap-3">
-              <ThulasiLogo surface="light" size="md" />
-              <div className="flex flex-col justify-center leading-tight">
-                <div className="text-[22px] sm:text-[26px] font-bold tracking-tight text-[#182B25]">
-                  ThulasiConnect
-                </div>
-                <div className="text-xs sm:text-[15px] font-medium text-[#64748B]">
-                  Pharmacy Operations &amp; AI CRM
-                </div>
-              </div>
+      {/* Sticky Full-Width Yellow Thulasi Pharmacy Header + Green Horizontal Navigation */}
+      <header className="sticky top-0 z-40 shadow-sm">
+        {/* Band 1: Full-Width Bright Thulasi Pharmacy Yellow Header */}
+        <div className="w-full bg-[#FFF000] border-b border-[#E5D700]">
+          <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
+            <Link to="/" className="flex items-center gap-3 min-w-0">
+              <img
+                src="/brand/thulasi-pharmacy-header-logo.jpg"
+                alt="THULASI PHARMACY"
+                className="h-12 sm:h-14 w-auto object-contain select-none"
+                draggable={false}
+              />
+              <span className="hidden sm:inline-block border-l border-[#075C32]/25 pl-3 text-xs sm:text-sm font-semibold tracking-tight text-[#075C32]">
+                Pharmacy Operations &amp; AI CRM
+              </span>
             </Link>
+            <span className="sm:hidden text-xs font-semibold text-[#075C32]">
+              Pharmacy Operations &amp; AI CRM
+            </span>
           </div>
+        </div>
 
-          {/* Right: THULASI AI (non-owner), Current Branch, Notification Bell, Profile Dropdown & Logout */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            {!hasRole('owner') && hasPermission('live_call:use') && (
-              <Link
-                to="/live-call"
-                className="hidden md:inline-flex items-center gap-2 rounded-full border border-[#A78BFA]/60 bg-gradient-to-r from-[#F0EAFF] via-[#E8F2FF] to-[#E6F4EF] pr-3 pl-1 py-0.5 text-xs font-semibold text-[#7357E8] shadow-[0_2px_10px_rgba(115,87,232,0.14)] transition-all hover:scale-[1.02] hover:shadow-[0_4px_14px_rgba(8,127,91,0.18)]"
-                title="Open THULASI AI Live Call Desk"
+        {/* Band 2: Horizontal Navigation & User Controls */}
+        <div className="w-full bg-[#087F3D] text-white">
+          <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-2 px-4 py-1.5 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                className="inline-flex items-center justify-center rounded-lg border border-white/25 p-1.5 text-white hover:bg-white/10 md:hidden cursor-pointer"
+                aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-expanded={mobileMenuOpen}
               >
-                <ThulasiAiBot size="sm" />
-                <span>THULASI AI</span>
-              </Link>
-            )}
-            {user?.branch_name ? (
-              <span
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F4F7FB] px-2.5 py-1 text-xs font-medium text-[#172B4D]"
-                title="Assigned Branch"
+                {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              </button>
+
+              <nav
+                aria-label="Primary horizontal navigation"
+                className="no-scrollbar hidden md:flex items-center gap-1.5 overflow-x-auto"
               >
-                <Building2 className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                <span className="max-w-44 truncate">{user.branch_name}</span>
-              </span>
-            ) : (
-              <span
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F4F7FB] px-2.5 py-1 text-xs font-medium text-[#172B4D]"
-                title="Organization Scope"
-              >
-                <Building2 className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                <span>All Branches</span>
-              </span>
-            )}
+                {visiblePrimaryNav.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.to === '/'}
+                    className={({ isActive }) =>
+                      clsx(
+                        'inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-medium whitespace-nowrap transition-all sm:text-sm',
+                        isActive
+                          ? 'bg-[#FFF000] font-bold text-[#075C32] shadow-xs'
+                          : 'text-white/90 hover:bg-white/15 hover:text-white',
+                      )
+                    }
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </NavLink>
+                ))}
+              </nav>
+            </div>
+
+            {/* Right: Notifications, Profile Dropdown & Sign Out */}
+            <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
 
             <Link
               to="/notifications"
@@ -357,32 +363,6 @@ export function AppLayout() {
             </button>
           </div>
         </div>
-
-        {/* Band 2: Horizontal Left-to-Right Primary Navigation (Tablet Scrollable, Desktop Full Row) */}
-        <div className="hidden border-t border-[#E5EAE7] bg-white md:block">
-          <nav
-            aria-label="Primary horizontal navigation"
-            className="no-scrollbar mx-auto flex w-full max-w-[1440px] items-center gap-1 overflow-x-auto px-4 py-1.5 sm:px-6"
-          >
-            {visiblePrimaryNav.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                className={({ isActive }) =>
-                  clsx(
-                    'inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-medium whitespace-nowrap transition-all sm:text-sm',
-                    isActive
-                      ? 'tc-grad-emerald font-semibold text-white shadow-[0_4px_14px_rgba(8,127,91,0.22)]'
-                      : 'bg-[#F4EEFF]/65 text-[#334155] hover:bg-[#E8F2FF] hover:text-[#182B25]',
-                  )
-                }
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </NavLink>
-            ))}
-          </nav>
         </div>
 
         {/* Mobile Dropdown Navigation Menu (Touch-Friendly, Zero Left Sidebar) */}

@@ -1,11 +1,22 @@
 @import "tailwindcss";
 
 @theme {
-  /* Primary Healthcare Colours */
-  --color-emerald: #087F5B;
-  --color-healthcare-green: #16A36A;
-  --color-mint: #20C997;
-  --color-deep-green: #173B35;
+  /* Primary Thulasi Brand Colours */
+  --color-emerald: #087F3D;
+  --color-healthcare-green: #087F3D;
+  --color-mint: #E8F5E9;
+  --color-deep-green: #075C32;
+  --color-brand-yellow: #FFF000;
+  --color-warm-yellow: #FFE94A;
+  --color-pale-yellow: #FFFDE7;
+
+  /* Neutral Colours */
+  --color-canvas: #F5F7F5;
+  --color-surface: #FFFFFF;
+  --color-text-main: #17251C;
+  --color-text-muted: #64736A;
+  --color-border: #DCE7DD;
+  --color-dark-surface: #103D28;
 
   /* AI Identity Colours */
   --color-ai: #7357E8;
@@ -73,7 +84,7 @@
   body,
   #root {
     min-height: 100%;
-    background: linear-gradient(135deg, #FFF1F5 0%, #F4EEFF 42%, #EDF5FF 76%, #EAFBF4 100%);
+    background: linear-gradient(180deg, #F5F7F5 0%, #F0F8F0 65%, #FFFDE7 100%);
     background-attachment: fixed;
     color: var(--color-text-main);
     font-family: var(--font-sans);
